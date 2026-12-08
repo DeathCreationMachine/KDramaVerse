@@ -1,0 +1,99 @@
+name: Dramaverse
+options:
+  bundleIdPrefix: com.khalidsaif
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+packages:
+  UnityAds:
+    url: https://github.com/Unity-Technologies/Unity-Ads-Swift-Package
+    exactVersion: 4.22.0
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    from: 2.55.0
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+    TARGETED_DEVICE_FAMILY: "1"
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+    LOCALIZATION_PREFERS_STRING_CATALOGS: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  Dramaverse:
+    type: application
+    platform: iOS
+    configFiles:
+      Debug: Config/App.xcconfig
+      Release: Config/App.xcconfig
+    sources:
+      - path: Dramaverse
+      - path: docs/privacy.md
+        buildPhase: resources
+      - path: docs/terms.md
+        buildPhase: resources
+    dependencies:
+      - package: UnityAds
+      - package: Supabase
+        product: Supabase
+      - sdk: StoreKit.framework
+      - sdk: AuthenticationServices.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.dramaverse
+        PRODUCT_NAME: Dramaverse
+        INFOPLIST_FILE: Dramaverse/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+      configs:
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: Config/Dramaverse.entitlements
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Config/Dramaverse-Release.entitlements
+  DramaverseTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/UnitTests
+    dependencies:
+      - target: Dramaverse
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.dramaverse.tests
+        GENERATE_INFOPLIST_FILE: YES
+  DramaverseUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/UITests
+    dependencies:
+      - target: Dramaverse
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.dramaverse.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Dramaverse
+schemes:
+  Dramaverse:
+    build:
+      targets:
+        Dramaverse: all
+    run:
+      config: Debug
+      storeKitConfiguration: StoreKit/KDramaVerse.storekit
+    test:
+      config: Debug
+      targets:
+        - name: DramaverseTests
+        - name: DramaverseUITests
+    archive:
+      config: Release

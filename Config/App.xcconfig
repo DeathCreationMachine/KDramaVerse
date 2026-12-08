@@ -1,0 +1,8 @@
+// Service keys. Leave empty to run with offline/demo fallbacks.
+// Put real values in Config/Secrets.xcconfig (git-ignored) or let CI write it from repository secrets.
+// SUPABASE_HOST is the bare host (e.g. abcd1234.supabase.co); "//" starts a comment in xcconfig files.
+TMDB_API_KEY =
+SUPABASE_HOST =
+SUPABASE_ANON_KEY =
+UNITY_GAME_ID =
+#include? "Secrets.xcconfig"

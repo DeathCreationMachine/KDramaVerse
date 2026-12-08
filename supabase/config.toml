@@ -1,0 +1,19 @@
+# Minimal Supabase CLI config (supabase link --project-ref <ref>; supabase db push; supabase functions deploy).
+project_id = "kdramaverse"
+
+[auth]
+enabled = true
+
+[auth.external.apple]
+enabled = true
+client_id = "com.khalidsaif.dramaverse"
+secret = ""
+
+[functions.episode-notifier]
+verify_jwt = false   # called by pg_cron with the service-role key; the function checks it itself
+
+[functions.delete-account]
+verify_jwt = true
+
+[functions.sync-plus]
+verify_jwt = true

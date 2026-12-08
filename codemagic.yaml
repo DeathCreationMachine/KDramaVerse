@@ -1,7 +1,7 @@
 # Codemagic: manual TestFlight upload (no automatic triggers). Start via API/UI: workflow `testflight`.
 # Needs variable groups: apple_common (team: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (base64 PEM), APPLE_TEAM_ID,
 # DIST_P12_B64, DIST_P12_PASSWORD), kdv_signing (app: PROFILES_TGZ_B64) and kdv_config (app: SUPABASE_HOST,
-# SUPABASE_ANON_KEY). Optional app var: UNITY_GAME_ID (missing keys fall back to demo mode).
+# SUPABASE_ANON_KEY). UNITY_GAME_ID (in kdv_config; missing keys fall back to demo mode).
 workflows:
   testflight:
     name: TestFlight

@@ -4,7 +4,7 @@ import UIKit
 @preconcurrency import UnityAds
 
 enum AdConfig {
-    static let bannerPlacement = "Banner_iOS"
+    static let bannerPlacement = "BP_Banner_iOS"
     #if DEBUG
     static let testMode = true
     #else

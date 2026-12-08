@@ -31,7 +31,7 @@ final class DramaverseUITests: XCTestCase {
             ("detail", true, "detailScreen", "02_drama"),
             ("log", true, "logSheet", "03_log"),
             ("diary", true, "diaryScreen", "04_diary"),
-            ("profile", true, "myProfileScreen", "05_profile"),
+            ("profile", true, "profileScreen", "05_profile"),
             ("member", true, "memberScreen", "06_member"),
             ("review", true, "reviewScreen", "07_review"),
             ("list", true, "listScreen", "08_list"),

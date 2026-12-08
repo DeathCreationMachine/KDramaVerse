@@ -10,7 +10,7 @@ struct HomeView: View {
             SegmentBar(items: HomeSegment.allCases, selection: $model.homeSegment) { $0.title }
                 .padding(.vertical, 8)
             switch model.homeSegment {
-            case .dramas: HomeDramas()
+            case .dramas: HomeDramas().accessibilityIdentifier("discoverScreen")
             case .reviews: PopularReviewsFeed()
             case .lists: PopularListsFeed()
             case .boards: CommunityView()
@@ -20,7 +20,6 @@ struct HomeView: View {
         .screenBackground()
         .navigationTitle("KDramaVerse")
         .navigationBarTitleDisplayMode(.inline)
-        .accessibilityIdentifier("discoverScreen")
     }
 }
 

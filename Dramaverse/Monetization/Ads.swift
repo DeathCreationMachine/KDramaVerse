@@ -105,13 +105,13 @@ struct BannerSlot: View {
             } else if model.showsAdPlaceholder {
                 HStack(spacing: 6) {
                     Text("AD").font(.caption2.weight(.heavy)).padding(.horizontal, 5).padding(.vertical, 1)
-                        .background(Theme.textDim.opacity(0.3), in: RoundedRectangle(cornerRadius: 4))
+                        .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(Theme.border, lineWidth: 1))
                     Text("Banner ad space · removed with Plus").font(.caption)
                 }
                 .foregroundStyle(Theme.textDim)
-                .frame(width: 320, height: 50)
-                .background(Theme.plumDeep, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.stroke))
+                .frame(maxWidth: .infinity).frame(height: 50)
+                .background(Theme.canvas)
+                .overlay(alignment: .top) { Rule() }
                 .accessibilityIdentifier("adPlaceholder")
             }
         }

@@ -19,7 +19,7 @@ struct HomeView: View {
         .safeAreaInset(edge: .bottom) { BannerSlot().frame(maxWidth: .infinity) }
         .screenBackground()
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .principal) { Wordmark(height: 30) } }
+        .toolbar { ToolbarItem(placement: .principal) { Wordmark(height: 36) } }
     }
 }
 

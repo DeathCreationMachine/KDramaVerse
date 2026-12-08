@@ -73,17 +73,44 @@ struct MockDramaService: DramaService {
     static func detail(_ s: Seed) -> DramaDetail {
         let eps = episodes(s)
         let cast = (0..<6).map { i in
-            CastMember(id: s.id * 10 + i, name: castNames[(s.id + i * 5) % castNames.count], character: roles[i % roles.count], profilePath: nil)
+            let idx = (s.id + i * 5) % castNames.count
+            return CastMember(id: 800_000 + idx, name: castNames[idx], character: roles[i % roles.count], profilePath: nil)
         }
         return DramaDetail(
             id: s.id, name: s.name, originalName: s.original, overview: s.overview, posterPath: nil, backdropPath: nil,
             firstAirDate: drama(s).firstAirDate, lastAirDate: eps.last(where: \.hasAired)?.airDate, status: s.status,
             numberOfEpisodes: s.episodes, numberOfSeasons: 1, episodeRunTime: [s.runtime],
             genres: s.genres.map { Genre(id: $0, name: TMDBGenres.tv[$0] ?? "Drama") },
-            networks: [Network(id: 1, name: ["Studio Hana", "Channel Seoul", "Lotus TV"][s.id % 3])],
+            networks: [mockNetworks[s.id % 3]],
             seasons: [SeasonSummary(id: s.id * 10, name: "Season 1", seasonNumber: 1, episodeCount: s.episodes, airDate: eps.first?.airDate, posterPath: nil)],
             nextEpisodeToAir: eps.first(where: { !$0.hasAired }), lastEpisodeToAir: eps.last(where: \.hasAired),
             credits: Credits(cast: cast), voteAverage: s.vote)
+    }
+
+    static let mockNetworks = [Network(id: 9001, name: "Studio Hana"), Network(id: 9002, name: "Channel Seoul"), Network(id: 9003, name: "Lotus TV")]
+    var networks: [Network] { Self.mockNetworks }
+
+    func byNetwork(_ networkId: Int) async throws -> [Drama] {
+        Self.seeds.filter { Self.mockNetworks[$0.id % 3].id == networkId }.map(Self.drama)
+    }
+
+    func searchPeople(_ query: String) async throws -> [Person] {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return [] }
+        return Self.castNames.enumerated().filter { $0.element.lowercased().contains(q) }
+            .map { Person(id: 800_000 + $0.offset, name: $0.element, profilePath: nil, knownForDepartment: "Acting") }
+    }
+
+    func person(id: Int) async throws -> PersonDetail {
+        let idx = id - 800_000
+        guard Self.castNames.indices.contains(idx) else { throw TMDBError.http(404) }
+        let credits = Self.seeds.compactMap { s -> PersonCredit? in
+            guard let c = Self.detail(s).credits?.cast.first(where: { $0.id == id }) else { return nil }
+            return PersonCredit(id: s.id, name: s.name, character: c.character, posterPath: nil, firstAirDate: Self.drama(s).firstAirDate,
+                                originalLanguage: "ko", voteAverage: s.vote)
+        }
+        return PersonDetail(id: id, name: Self.castNames[idx], biography: "A Seoul-born actor known for warm, grounded performances. (Sample profile.)",
+                            profilePath: nil, knownForDepartment: "Acting", placeOfBirth: "Seoul, South Korea", tvCredits: PersonCredits(cast: credits))
     }
 
     func section(_ section: CatalogSection) async throws -> [Drama] {

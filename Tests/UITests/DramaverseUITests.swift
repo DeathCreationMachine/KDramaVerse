@@ -27,20 +27,25 @@ final class DramaverseUITests: XCTestCase {
     func testCaptureScreenshots() {
         continueAfterFailure = true
         let shots: [(String, Bool, String, String)] = [
-            ("discover", false, "discoverScreen", "01_discover"),
-            ("detail", false, "detailScreen", "02_detail"),
-            ("library", true, "libraryScreen", "03_my_lists"),
-            ("community", true, "communityScreen", "04_community"),
-            ("thread", true, "threadScreen", "05_thread"),
-            ("profile", true, "profileScreen", "06_profile"),
-            ("stats", true, "statsScreen", "07_stats"),
-            ("paywall", false, "paywallScreen", "08_paywall"),
+            ("discover", false, "discoverScreen", "01_home"),
+            ("detail", true, "detailScreen", "02_drama"),
+            ("log", true, "logSheet", "03_log"),
+            ("diary", true, "diaryScreen", "04_diary"),
+            ("profile", true, "myProfileScreen", "05_profile"),
+            ("member", true, "memberScreen", "06_member"),
+            ("review", true, "reviewScreen", "07_review"),
+            ("list", true, "listScreen", "08_list"),
+            ("activity", true, "activityScreen", "09_activity"),
+            ("search", true, "searchScreen", "10_search"),
+            ("year", true, "yearInReviewScreen", "11_year_in_review"),
+            ("boards", true, "communityScreen", "12_boards"),
+            ("paywall", false, "paywallScreen", "13_paywall"),
         ]
         for (scenario, plus, key, name) in shots {
             let app = launch(scenario, plus: plus)
             XCTAssertTrue(element(app, key).waitForExistence(timeout: 25), "\(key) missing in \(name)")
             sleep(2)
-            capture(app, "v1_" + name)
+            capture(app, "v2_" + name)
             app.terminate()
         }
     }
@@ -54,12 +59,45 @@ final class DramaverseUITests: XCTestCase {
         hero.tap()
         XCTAssertTrue(element(app, "detailScreen").waitForExistence(timeout: 10))
         XCTAssertTrue(element(app, "statusMenu").waitForExistence(timeout: 10))
+        XCTAssertTrue(element(app, "ratingHistogram").waitForExistence(timeout: 10))
     }
 
     @MainActor
-    func testFreeUserSeesLockedStats() {
+    func testLogDramaWithRating() {
+        let app = launch("detail")
+        XCTAssertTrue(element(app, "detailScreen").waitForExistence(timeout: 20))
+        let log = element(app, "reviewOrLog")
+        XCTAssertTrue(log.waitForExistence(timeout: 10))
+        log.tap()
+        XCTAssertTrue(element(app, "logSheet").waitForExistence(timeout: 10))
+        let stars = element(app, "starPicker")
+        XCTAssertTrue(stars.waitForExistence(timeout: 5))
+        stars.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+        element(app, "saveLog").tap()
+        XCTAssertFalse(element(app, "logSheet").waitForExistence(timeout: 3) && element(app, "logSheet").isHittable)
+        XCTAssertTrue(element(app, "detailScreen").exists)
+    }
+
+    @MainActor
+    func testFollowToggleOnMemberProfile() {
+        let app = launch("member")
+        let follow = app.buttons["followButton"]
+        XCTAssertTrue(follow.waitForExistence(timeout: 20))
+        let before = follow.label
+        follow.tap()
+        let changed = NSPredicate(format: "label != %@", before)
+        expectation(for: changed, evaluatedWith: follow)
+        waitForExpectations(timeout: 5)
+    }
+
+    @MainActor
+    func testFreeUserSeesLockedStatsAndYearInReview() {
         let app = launch("stats")
         XCTAssertTrue(element(app, "statsScreen").waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Unlock with KDramaVerse Plus"].waitForExistence(timeout: 5))
+        app.terminate()
+        let year = launch("year")
+        XCTAssertTrue(element(year, "yearInReviewScreen").waitForExistence(timeout: 20))
+        XCTAssertTrue(element(year, "unlockYearInReview").waitForExistence(timeout: 5))
     }
 }

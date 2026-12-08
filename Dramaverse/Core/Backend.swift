@@ -53,8 +53,15 @@ protocol Backend: Sendable {
     // Library
     func library() async throws -> [LibraryItem]
     func setStatus(_ status: WatchStatus?, for snapshot: DramaSnapshot) async throws
-    func customLists() async throws -> [CustomList]
-    func createList(name: String, emoji: String?) async throws -> CustomList
+    /// Public watchlist (plan-to-watch) of any member.
+    func watchlist(userId: UUID) async throws -> [DramaSnapshot]
+
+    // Lists
+    /// Lists owned by `ownerId` (nil = me). Other members' private lists are never returned.
+    func lists(ownerId: UUID?) async throws -> [CustomList]
+    func list(id: UUID) async throws -> CustomList?
+    func popularLists(showId: Int?) async throws -> [CustomList]
+    func saveList(_ draft: ListDraft) async throws -> CustomList
     func deleteList(id: UUID) async throws
     func addToList(id: UUID, snapshot: DramaSnapshot) async throws
     func removeFromList(id: UUID, showId: Int) async throws
@@ -63,11 +70,34 @@ protocol Backend: Sendable {
     func progress() async throws -> [EpisodeProgress]
     func setWatched(showId: Int, season: Int, episodes: [Int], runtime: Int, watched: Bool) async throws
 
-    // Reviews
-    func reviews(showId: Int) async throws -> [Review]
-    func myReviews() async throws -> [Review]
-    func saveReview(showId: Int, showName: String, rating: Int, body: String, spoilers: Bool) async throws
-    func deleteReview(showId: Int) async throws
+    // Diary & reviews
+    func saveLog(_ draft: LogDraft) async throws -> LogEntry
+    func deleteLog(id: UUID) async throws
+    /// Diary of a member (nil = me), newest first.
+    func diary(userId: UUID?) async throws -> [LogEntry]
+    func log(id: UUID) async throws -> LogEntry?
+    /// Reviews with text, most liked first. showId nil = popular this week across the app.
+    func popularReviews(showId: Int?) async throws -> [LogEntry]
+    func friendsReviews(showId: Int) async throws -> [LogEntry]
+    func myRating(showId: Int) async throws -> DramaRating?
+    func setRating(_ snapshot: DramaSnapshot, rating: Int?, liked: Bool) async throws
+    func histogram(showId: Int) async throws -> RatingHistogram
+    /// Dramas the member hearted.
+    func likedDramas(userId: UUID) async throws -> [DramaSnapshot]
+    func likedReviews(userId: UUID) async throws -> [LogEntry]
+    func likedLists(userId: UUID) async throws -> [CustomList]
+
+    // Social graph
+    func member(userId: UUID) async throws -> MemberSummary
+    func setFollowing(userId: UUID, following: Bool) async throws
+    func followers(userId: UUID) async throws -> [PublicProfile]
+    func following(userId: UUID) async throws -> [PublicProfile]
+    func searchMembers(_ query: String) async throws -> [PublicProfile]
+    func activity(_ scope: ActivityScope) async throws -> [ActivityItem]
+    func trendingWithFriends() async throws -> [TrendingDrama]
+    func setFavorites(_ favorites: [DramaSnapshot]) async throws
+    func comments(target: CommentTarget, id: UUID) async throws -> [Comment]
+    func addComment(target: CommentTarget, id: UUID, body: String) async throws -> Comment
 
     // Community
     func boards() async throws -> [Board]
@@ -95,6 +125,15 @@ extension Backend {
         guard trimmed.count >= min else { throw BackendError.invalidInput("Please write a little more.") }
         guard trimmed.count <= 5000 else { throw BackendError.invalidInput("That's too long (5,000 characters max).") }
         if ProfanityFilter.shared.containsProfanity(trimmed) { throw BackendError.profanity }
+    }
+
+    static func validateTags(_ tags: [String]) throws -> [String] {
+        let clean = tags.map { $0.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty }
+        var seen = Set<String>()
+        let unique = clean.filter { seen.insert($0).inserted }
+        guard unique.count <= 10, unique.allSatisfy({ $0.count <= 30 }) else { throw BackendError.invalidInput("Up to 10 tags, 30 characters each.") }
+        if unique.contains(where: { ProfanityFilter.shared.containsProfanity($0) }) { throw BackendError.profanity }
+        return unique
     }
 
     static func validUsername(_ name: String) -> Bool {

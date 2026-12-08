@@ -1,0 +1,52 @@
+feature,area,priority,original,clone,notes
+Log entry with date watched,logging,must,yes,no,
+Half-star rating 0.5-5,logging,must,yes,no,
+Like (heart) on log,logging,must,yes,no,
+Rewatch flag,logging,must,yes,no,
+Review text with spoiler tag,logging,must,yes,no,
+Tags on log,logging,must,yes,no,
+Log per episode or whole series,logging,must,no,no,KDramaVerse addition (series-first)
+Diary grouped by month,diary,must,yes,no,
+Profile top 4 favorites,profile,must,yes,no,
+Profile recent activity,profile,must,yes,no,
+Profile stats summary,profile,must,yes,no,
+Followers / following counts and lists,profile,must,yes,no,
+Profile tabs Watchlist Diary Reviews Lists Likes,profile,must,yes,no,
+Follow members,social,must,yes,no,
+Activity feed friends / you / incoming,social,must,yes,no,
+Like reviews,social,must,yes,no,
+Comment on reviews,social,must,yes,no,
+Popular reviews per drama,drama page,must,yes,no,
+Ratings histogram per drama,drama page,must,yes,no,
+Mark watched / like / watchlist from drama page,drama page,must,yes,no,
+Cast and details on drama page,drama page,must,yes,no,
+Popular lists containing a drama,drama page,should,yes,no,
+Create and edit lists,lists,must,yes,no,
+Ranked or unranked lists,lists,must,yes,no,
+Notes per list entry,lists,should,yes,no,
+Like and comment on lists,lists,must,yes,no,
+Share lists,lists,should,yes,no,
+Popular this week,discover,must,yes,no,
+Trending among friends,discover,should,yes,no,
+New episodes airing,discover,should,no,no,KDramaVerse addition
+Browse by genre,discover,must,yes,no,
+Browse by network,discover,should,yes,no,original browses by service/country
+Browse by actor,discover,should,yes,no,
+Popular reviews feed,discover,should,yes,no,
+Popular lists feed,discover,should,yes,no,
+Search dramas,search,must,yes,no,
+Search people,search,must,yes,no,
+Search members,search,must,yes,no,
+Annual / year-in-review stats (paid),stats,must,yes,no,
+All-time stats,stats,should,yes,no,
+Share-card images,sharing,should,yes,no,
+Paid tier removes ads,monetization,must,yes,no,
+Episode push alerts,notifications,could,no,no,KDramaVerse addition
+Community boards with moderation,community,could,no,no,KDramaVerse addition (kept from v1)
+Report / block,safety,must,yes,no,
+Account deletion,account,must,yes,no,
+Filter and sort collections,profile,could,yes,no,
+List cloning (paid),lists,could,yes,no,
+Streaming service filters (JustWatch),discover,skip,yes,skip,partner data deal
+Poster/backdrop customization,profile,skip,yes,skip,patron-only cosmetic tied to their catalog
+Apple TV and iPad apps,platform,skip,yes,skip,out of scope (iPhone-only)

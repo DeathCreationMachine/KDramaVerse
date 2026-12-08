@@ -2,21 +2,46 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-enum AppTab: Hashable { case discover, library, community, profile }
+enum AppTab: Hashable { case home, search, log, activity, profile }
 
 enum Route: Hashable {
     case drama(Int)
+    case person(Int)
+    case genre(Int, String)
+    case network(Int, String)
+    case review(UUID)
+    case list(UUID)
+    case user(UUID)
+    case diary(UUID)
+    case followers(UUID)
+    case following(UUID)
     case thread(ForumThread)
     case board(Board)
     case showThreads(showId: Int, showName: String)
-    case list(UUID)
+    case showReviews(showId: Int, showName: String)
+    case tracking
     case status(WatchStatus)
     case stats
+    case yearInReview
     case editProfile
     case settings
     case blocked
     case legal(LegalDoc)
-    case user(UUID)
+}
+
+/// What the log sheet opens with.
+struct LogRequest: Identifiable, Hashable {
+    var snapshot: DramaSnapshot
+    var seasonNumber: Int?
+    var episodeNumber: Int?
+    var existing: LogEntry?
+    var id: String { "\(snapshot.showId)-\(seasonNumber ?? 0)-\(episodeNumber ?? 0)-\(existing?.id.uuidString ?? "new")" }
+}
+
+enum HomeSegment: String, CaseIterable, Identifiable {
+    case dramas, reviews, lists, boards
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
 }
 
 enum LegalDoc: String, Identifiable, Hashable {
@@ -52,16 +77,24 @@ final class AppModel {
     var library: [LibraryItem] = []
     var lists: [CustomList] = []
     var progress: [EpisodeProgress] = []
-    var myReviews: [Review] = []
+    var diary: [LogEntry] = []
+    var ratings: [Int: DramaRating] = [:]
+    var followingIDs: Set<UUID> = []
+    /// Bumped after any write that should refresh visible feeds (diary, activity, reviews).
+    var revision = 0
     var acceptedTerms = false
     var errorMessage: String?
     var booted = false
 
-    var tab: AppTab = .discover
-    var discoverPath = NavigationPath()
-    var libraryPath = NavigationPath()
-    var communityPath = NavigationPath()
+    var tab: AppTab = .home
+    private var lastRealTab: AppTab = .home
+    var homePath = NavigationPath()
+    var searchPath = NavigationPath()
+    var activityPath = NavigationPath()
     var profilePath = NavigationPath()
+    var showLogPicker = false
+    var logRequest: LogRequest?
+    var listEditor: ListDraft?
     var showPaywall = false
     var showAuth = false
 
@@ -113,16 +146,17 @@ final class AppModel {
         guard userID != nil else { return }
         async let p = try? backend.myProfile()
         async let l = try? backend.library()
-        async let c = try? backend.customLists()
+        async let c = try? backend.lists(ownerId: nil)
         async let g = try? backend.progress()
-        async let r = try? backend.myReviews()
+        async let r = try? backend.diary(userId: nil)
         async let t = try? backend.hasAcceptedTerms(version: Legal.termsVersion)
         profile = await p
         library = await l ?? []
         lists = await c ?? []
         progress = await g ?? []
-        myReviews = await r ?? []
+        diary = await r ?? []
         acceptedTerms = await t ?? false
+        if let me = userID { followingIDs = Set(((try? await backend.following(userId: me)) ?? []).map(\.id)) }
         if store.isPlus != (profile?.isPlus ?? false), scenario == nil { plusChanged(store.isPlus, store.originalTransactionID) }
     }
 
@@ -137,19 +171,59 @@ final class AppModel {
     private func applyScenario() {
         guard let scenario else { return }
         switch scenario {
-        case "detail": discoverPath.append(Route.drama(900001))
-        case "search": break
-        case "library": tab = .library
-        case "community": tab = .community
-        case "thread":
-            tab = .community
+        case "detail": homePath.append(Route.drama(900002))
+        case "search": tab = .search
+        case "log":
             Task {
-                if let t = try? await backend.threads(boardId: "drama", showId: 900001).first { communityPath.append(Route.thread(t)) }
+                if let d = try? await catalog.detail(id: 900001) {
+                    logRequest = LogRequest(snapshot: d.snapshot, seasonNumber: nil, episodeNumber: nil,
+                                            existing: LogEntry(id: UUID(), userId: userID ?? UUID(), showId: d.id, showName: d.name, posterPath: nil,
+                                                               seasonNumber: nil, episodeNumber: nil, watchedOn: Date(), rating: 9, liked: true, rewatch: false,
+                                                               review: "Every letter felt like it was written to me. The bridge scene in episode 8 is the best thing I've watched all year.",
+                                                               containsSpoilers: false, tags: ["healing", "slow burn"], createdAt: Date()))
+                }
             }
+        case "diary": tab = .profile; if let me = userID { profilePath.append(Route.diary(me)) }
         case "profile": tab = .profile
+        case "member": tab = .profile; profilePath.append(Route.user(UUID(uuidString: "00000000-0000-0000-0000-000000000001")!))
+        case "review":
+            Task {
+                if let r = try? await backend.popularReviews(showId: nil).first(where: { !$0.containsSpoilers }) { homePath.append(Route.review(r.id)) }
+            }
+        case "list":
+            Task { if let l = try? await backend.popularLists(showId: nil).first { homePath.append(Route.list(l.id)) } }
+        case "activity": tab = .activity
+        case "community", "boards": tab = .home; homeSegment = .boards
+        case "thread":
+            homeSegment = .boards
+            Task {
+                if let t = try? await backend.threads(boardId: "drama", showId: 900001).first { homePath.append(Route.thread(t)) }
+            }
         case "stats": tab = .profile; profilePath.append(Route.stats)
+        case "year": tab = .profile; profilePath.append(Route.yearInReview)
         case "paywall": showPaywall = true
         default: break
+        }
+    }
+
+    var homeSegment: HomeSegment = .dramas
+
+    /// The "+" tab opens the log picker instead of switching tabs.
+    func tabChanged(to new: AppTab) {
+        if new == .log {
+            tab = lastRealTab
+            if requireSignIn() { showLogPicker = true }
+        } else {
+            lastRealTab = new
+        }
+    }
+
+    func push(_ route: Route) {
+        switch tab {
+        case .home, .log: homePath.append(route)
+        case .search: searchPath.append(route)
+        case .activity: activityPath.append(route)
+        case .profile: profilePath.append(route)
         }
     }
 
@@ -177,7 +251,7 @@ final class AppModel {
         try? await backend.signOut()
         userID = nil
         profile = nil
-        library = []; lists = []; progress = []; myReviews = []
+        library = []; lists = []; progress = []; diary = []; ratings = [:]; followingIDs = []
         acceptedTerms = false
         profilePath = NavigationPath()
     }
@@ -199,6 +273,10 @@ final class AppModel {
         }
     }
 
+    func isWatched(episodeNumber: Int, season: Int, showId: Int) -> Bool {
+        progress.contains { $0.showId == showId && $0.seasonNumber == season && $0.episodeNumber == episodeNumber }
+    }
+
     func watched(showId: Int) -> [EpisodeProgress] { progress.filter { $0.showId == showId } }
 
     func isWatched(_ e: Episode, showId: Int) -> Bool {
@@ -218,12 +296,70 @@ final class AppModel {
         }
     }
 
-    func myReview(showId: Int) -> Review? { myReviews.first { $0.showId == showId } }
+    // MARK: Diary, ratings & social
 
-    var stats: WatchStats { StatsEngine.compute(library: library, progress: progress, reviews: myReviews) }
+    func openLog(_ snapshot: DramaSnapshot, season: Int? = nil, episode: Int? = nil, existing: LogEntry? = nil) {
+        guard requireSignIn() else { return }
+        let request = LogRequest(snapshot: snapshot, seasonNumber: season, episodeNumber: episode, existing: existing)
+        if showLogPicker {
+            // Let the picker sheet finish dismissing before presenting the log sheet.
+            showLogPicker = false
+            Task { try? await Task.sleep(for: .milliseconds(500)); self.logRequest = request }
+        } else {
+            logRequest = request
+        }
+    }
+
+    func didSaveLog(_ entry: LogEntry) async {
+        diary = (try? await backend.diary(userId: nil)) ?? diary
+        library = (try? await backend.library()) ?? library
+        if let r = try? await backend.myRating(showId: entry.showId) { ratings[entry.showId] = r }
+        revision += 1
+    }
+
+    func refreshRating(_ showId: Int) async {
+        guard signedIn else { return }
+        ratings[showId] = (try? await backend.myRating(showId: showId)) ?? DramaRating(showId: showId, rating: nil, liked: false)
+    }
+
+    func setRating(_ snapshot: DramaSnapshot, rating: Int?, liked: Bool) {
+        guard requireSignIn() else { return }
+        ratings[snapshot.showId] = DramaRating(showId: snapshot.showId, rating: rating, liked: liked)
+        run {
+            try await self.backend.setRating(snapshot, rating: rating, liked: liked)
+            self.revision += 1
+        }
+    }
+
+    func setFollowing(_ userId: UUID, _ follow: Bool) {
+        guard requireSignIn() else { return }
+        if follow { followingIDs.insert(userId) } else { followingIDs.remove(userId) }
+        run {
+            try await self.backend.setFollowing(userId: userId, following: follow)
+            self.revision += 1
+        }
+    }
+
+    func reloadLists() async { lists = (try? await backend.lists(ownerId: nil)) ?? lists }
+
+    func newList(with snapshot: DramaSnapshot? = nil) {
+        guard requireSignIn() else { return }
+        listEditor = ListDraft(id: nil, name: "", emoji: nil, description: "", ranked: false, isPublic: true,
+                               entries: snapshot.map { [ListEntry(snapshot: $0, position: 1, note: "")] } ?? [])
+    }
+
+    func editList(_ list: CustomList) {
+        listEditor = ListDraft(id: list.id, name: list.name, emoji: list.emoji, description: list.description, ranked: list.ranked,
+                               isPublic: list.isPublic, entries: list.sortedEntries)
+    }
+
+    var stats: WatchStats {
+        StatsEngine.compute(library: library, progress: progress, logs: diary, ratings: Array(ratings.values))
+    }
 
     var allBadges: [BadgeInfo] {
-        let ids = Set((profile?.badges ?? []) + BadgeCatalog.earned(stats: stats, isPlus: isPlus))
+        let ids = Set((profile?.badges ?? []) + BadgeCatalog.earned(stats: stats, isPlus: isPlus, logCount: diary.count,
+                                                                    publicLists: lists.filter(\.isPublic).count))
         return BadgeCatalog.all.filter { ids.contains($0.id) }
     }
 

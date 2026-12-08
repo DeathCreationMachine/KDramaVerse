@@ -116,6 +116,24 @@ enum DateParsing {
         return f.date(from: String(s.prefix(10)))
     }
 
+    /// Calendar day in the user's own time zone (diary dates).
+    static func localDay(_ s: String) -> Date? {
+        guard s.count >= 10 else { return nil }
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.date(from: String(s.prefix(10))).map { $0.addingTimeInterval(12 * 3600) }   // midday: safe across DST
+    }
+
+    static func localDayString(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: d)
+    }
+
     static func dayString(_ d: Date) -> String {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
@@ -168,12 +186,40 @@ struct LibraryItem: Codable, Sendable, Hashable, Identifiable {
     var id: Int { showId }
 }
 
+struct ListEntry: Codable, Sendable, Hashable, Identifiable {
+    var snapshot: DramaSnapshot
+    var position: Int
+    var note: String
+    var id: Int { snapshot.showId }
+}
+
 struct CustomList: Codable, Sendable, Hashable, Identifiable {
     var id: UUID
+    var ownerId: UUID
     var name: String
     var emoji: String?
-    var items: [DramaSnapshot]
+    var description: String
+    var ranked: Bool
+    var isPublic: Bool
+    var entries: [ListEntry]
     var createdAt: Date
+    var likeCount: Int = 0
+    var commentCount: Int = 0
+    var likedByMe: Bool = false
+    var owner: PublicProfile? = nil
+
+    var items: [DramaSnapshot] { entries.sorted { $0.position < $1.position }.map(\.snapshot) }
+    var sortedEntries: [ListEntry] { entries.sorted { $0.position < $1.position } }
+}
+
+struct ListDraft: Sendable, Hashable {
+    var id: UUID?
+    var name: String
+    var emoji: String?
+    var description: String
+    var ranked: Bool
+    var isPublic: Bool
+    var entries: [ListEntry]
 }
 
 struct EpisodeProgress: Codable, Sendable, Hashable {
@@ -184,16 +230,186 @@ struct EpisodeProgress: Codable, Sendable, Hashable {
     var watchedAt: Date
 }
 
-struct Review: Codable, Sendable, Hashable, Identifiable {
+/// One diary entry: a watch of the whole series or a single episode.
+/// `rating` is in half-stars (1...10 = 0.5...5 stars), nil = no rating.
+struct LogEntry: Codable, Sendable, Hashable, Identifiable {
     var id: UUID
     var userId: UUID
     var showId: Int
     var showName: String
-    var rating: Int          // 1...10
-    var body: String
+    var posterPath: String?
+    var seasonNumber: Int?
+    var episodeNumber: Int?
+    var watchedOn: Date
+    var rating: Int?
+    var liked: Bool
+    var rewatch: Bool
+    var review: String
     var containsSpoilers: Bool
+    var tags: [String]
     var createdAt: Date
-    var author: PublicProfile?
+    var likeCount: Int = 0
+    var commentCount: Int = 0
+    var likedByMe: Bool = false
+    var author: PublicProfile? = nil
+
+    var hasReview: Bool { !review.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var isEpisode: Bool { episodeNumber != nil }
+    var scopeLabel: String? {
+        guard let e = episodeNumber else { return nil }
+        return "S\(seasonNumber ?? 1) · E\(e)"
+    }
+}
+
+struct LogDraft: Sendable, Hashable {
+    var id: UUID?
+    var snapshot: DramaSnapshot
+    var seasonNumber: Int?
+    var episodeNumber: Int?
+    var watchedOn: Date
+    var rating: Int?
+    var liked: Bool
+    var rewatch: Bool
+    var review: String
+    var containsSpoilers: Bool
+    var tags: [String]
+}
+
+/// A member's current rating/like for a drama (independent of individual diary entries).
+struct DramaRating: Codable, Sendable, Hashable {
+    var showId: Int
+    var rating: Int?
+    var liked: Bool
+}
+
+struct RatingHistogram: Codable, Sendable, Hashable {
+    var counts: [Int]           // index 0 = 0.5 star ... index 9 = 5 stars
+    var likes: Int
+    var watched: Int
+    var total: Int { counts.reduce(0, +) }
+    var average: Double? {
+        guard total > 0 else { return nil }
+        return Double(counts.enumerated().reduce(0) { $0 + ($1.offset + 1) * $1.element }) / Double(total) / 2
+    }
+    static let empty = RatingHistogram(counts: Array(repeating: 0, count: 10), likes: 0, watched: 0)
+}
+
+enum CommentTarget: String, Codable, Sendable { case log, list }
+
+struct Comment: Codable, Sendable, Hashable, Identifiable {
+    var id: UUID
+    var targetType: CommentTarget
+    var targetId: UUID
+    var authorId: UUID
+    var body: String
+    var createdAt: Date
+    var author: PublicProfile? = nil
+}
+
+enum ActivityKind: String, Codable, Sendable {
+    case logged, reviewed, likedLog = "liked_log", likedList = "liked_list", createdList = "created_list"
+    case followed, commented, likedShow = "liked_show"
+}
+
+struct ActivityItem: Codable, Sendable, Hashable, Identifiable {
+    var id: UUID
+    var actorId: UUID
+    var kind: ActivityKind
+    var subjectUserId: UUID?
+    var showId: Int?
+    var showName: String?
+    var posterPath: String?
+    var rating: Int?
+    var targetId: UUID?
+    var targetTitle: String?
+    var createdAt: Date
+    var actor: PublicProfile? = nil
+    var subject: PublicProfile? = nil
+}
+
+enum ActivityScope: String, CaseIterable, Sendable, Identifiable {
+    case friends, you, incoming
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .friends: "Friends"
+        case .you: "You"
+        case .incoming: "Incoming"
+        }
+    }
+}
+
+struct MemberSummary: Sendable, Hashable {
+    var profile: PublicProfile
+    var bio: String
+    var followers: Int
+    var following: Int
+    var isFollowing: Bool
+    var dramasWatched: Int
+    var thisYear: Int
+    var listCount: Int
+    var favorites: [DramaSnapshot]
+}
+
+struct TrendingDrama: Sendable, Hashable, Identifiable {
+    var snapshot: DramaSnapshot
+    var friends: Int
+    var id: Int { snapshot.showId }
+}
+
+// MARK: - People (TMDB)
+
+struct Person: Codable, Sendable, Hashable, Identifiable {
+    var id: Int
+    var name: String
+    var profilePath: String?
+    var knownForDepartment: String?
+}
+
+struct PersonCredit: Codable, Sendable, Hashable, Identifiable {
+    var id: Int
+    var name: String?
+    var character: String?
+    var posterPath: String?
+    var firstAirDate: String?
+    var originalLanguage: String?
+    var voteAverage: Double?
+    var drama: Drama {
+        Drama(id: id, name: name ?? "", originalName: nil, overview: "", posterPath: posterPath, backdropPath: nil,
+              firstAirDate: firstAirDate, voteAverage: voteAverage, genreIds: nil, originalLanguage: originalLanguage)
+    }
+}
+
+struct PersonCredits: Codable, Sendable, Hashable { var cast: [PersonCredit] }
+
+struct PersonDetail: Codable, Sendable, Hashable, Identifiable {
+    var id: Int
+    var name: String
+    var biography: String?
+    var profilePath: String?
+    var knownForDepartment: String?
+    var placeOfBirth: String?
+    var tvCredits: PersonCredits?
+    /// Korean-language series only, most popular first.
+    var dramas: [Drama] {
+        var seen = Set<Int>()
+        return (tvCredits?.cast ?? []).filter { $0.originalLanguage == nil || $0.originalLanguage == "ko" }
+            .sorted { ($0.voteAverage ?? 0) > ($1.voteAverage ?? 0) }
+            .filter { seen.insert($0.id).inserted }.map(\.drama)
+    }
+}
+
+enum Stars {
+    /// "★★★½" for rating10 = 7.
+    static func text(_ rating10: Int?) -> String {
+        guard let r = rating10, r > 0 else { return "" }
+        return String(repeating: "★", count: r / 2) + (r % 2 == 1 ? "½" : "")
+    }
+    static func label(_ rating10: Int?) -> String {
+        guard let r = rating10, r > 0 else { return "No rating" }
+        let v = Double(r) / 2
+        return v == v.rounded() ? "\(Int(v)) star\(r == 2 ? "" : "s")" : String(format: "%.1f stars", v)
+    }
 }
 
 enum NameColor: String, Codable, Sendable, CaseIterable, Identifiable {
@@ -297,7 +513,7 @@ struct Post: Codable, Sendable, Hashable, Identifiable {
     var author: PublicProfile?
 }
 
-enum ReportTarget: String, Codable, Sendable { case thread, post, review, user }
+enum ReportTarget: String, Codable, Sendable { case thread, post, log, list, comment, user }
 
 enum ReportReason: String, Codable, Sendable, CaseIterable, Identifiable {
     case spam, harassment, hate, sexual, spoilers, other

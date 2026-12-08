@@ -15,7 +15,7 @@ enum Theme {
 
     static let background = LinearGradient(colors: [Color(hex: "241033"), plumDeep, Color(hex: "0C0412")],
                                             startPoint: .top, endPoint: .bottom)
-    static let roseGradient = LinearGradient(colors: [Color(hex: "FF5C8A"), Color(hex: "C2408F")], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let roseGradient = LinearGradient(colors: [Color(hex: "FF7FA3"), Color(hex: "FF5C8A")], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let plusGradient = LinearGradient(colors: [Color(hex: "F2C17D"), Color(hex: "FF8FB1"), Color(hex: "C9A7FF")],
                                              startPoint: .topLeading, endPoint: .bottomTrailing)
 
@@ -59,7 +59,7 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.plumDeep)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .background(fill, in: Capsule())
@@ -74,7 +74,7 @@ struct ChipStyle: ButtonStyle {
         configuration.label
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 14).padding(.vertical, 8)
-            .foregroundStyle(selected ? Color.white : Theme.textDim)
+            .foregroundStyle(selected ? Theme.plumDeep : Theme.text)
             .background(selected ? AnyShapeStyle(Theme.roseGradient) : AnyShapeStyle(Theme.card), in: Capsule())
             .overlay(Capsule().strokeBorder(Theme.stroke))
     }

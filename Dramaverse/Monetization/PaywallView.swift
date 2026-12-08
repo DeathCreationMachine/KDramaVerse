@@ -9,7 +9,8 @@ struct PaywallView: View {
 
     private let perks: [(String, String, String)] = [
         ("nosign", "No ads", "Browse, track and discuss without banners."),
-        ("chart.pie.fill", "Extended stats", "Hours watched, genre breakdown, rating charts and your yearly recap."),
+        ("sparkles.rectangle.stack.fill", "Year in Review", "Your highest rated dramas, streaks, top tags and month-by-month diary."),
+        ("chart.pie.fill", "Extended stats", "Hours watched, genre breakdown and rating charts."),
         ("sparkles", "Exclusive badges", "Golden Hanbok, Moonlit Heart and the Plus crown."),
         ("paintpalette.fill", "Username colors", "Stand out in the community with 7 name colors."),
         ("person.crop.circle.badge.plus", "GIF & animated avatars", "Upload a GIF or pick an animated aura."),

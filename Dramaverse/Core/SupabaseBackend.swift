@@ -87,8 +87,29 @@ final class SupabaseBackend: Backend {
         var user_id: UUID
         var name: String
         var emoji: String?
+        var description: String?
+        var ranked: Bool?
+        var is_public: Bool?
+        var like_count: Int?
+        var comment_count: Int?
         var created_at: Date?
         var custom_list_items: [ListItemRow]?
+        var owner: ProfileRow?
+        func list(liked: Bool) -> CustomList {
+            CustomList(id: id, ownerId: user_id, name: name, emoji: emoji, description: description ?? "", ranked: ranked ?? false,
+                       isPublic: is_public ?? true, entries: (custom_list_items ?? []).map(\.entry), createdAt: created_at ?? Date(),
+                       likeCount: like_count ?? 0, commentCount: comment_count ?? 0, likedByMe: liked, owner: owner?.publicProfile)
+        }
+    }
+
+    struct NewList: Codable, Sendable {
+        var id: UUID?
+        var user_id: UUID
+        var name: String
+        var emoji: String?
+        var description: String
+        var ranked: Bool
+        var is_public: Bool
     }
 
     struct ListItemRow: Codable, Sendable {
@@ -100,11 +121,126 @@ final class SupabaseBackend: Backend {
         var total_episodes: Int
         var runtime_minutes: Int
         var year: String?
+        var position: Int?
+        var note: String?
         var snapshot: DramaSnapshot {
             DramaSnapshot(showId: show_id, name: show_name, posterPath: poster_path, genres: genres, totalEpisodes: total_episodes,
                           runtimeMinutes: runtime_minutes, year: year)
         }
+        var entry: ListEntry { ListEntry(snapshot: snapshot, position: position ?? 0, note: note ?? "") }
+        init(list: UUID, s: DramaSnapshot, position: Int, note: String) {
+            list_id = list; show_id = s.showId; show_name = s.name; poster_path = s.posterPath; genres = s.genres
+            total_episodes = s.totalEpisodes; runtime_minutes = s.runtimeMinutes; year = s.year; self.position = position; self.note = note
+        }
     }
+
+    struct LogRow: Codable, Sendable {
+        var id: UUID?
+        var user_id: UUID
+        var show_id: Int
+        var show_name: String
+        var poster_path: String?
+        var season_number: Int?
+        var episode_number: Int?
+        var watched_on: String
+        var rating: Int?
+        var liked: Bool
+        var rewatch: Bool
+        var review: String
+        var contains_spoilers: Bool
+        var tags: [String]
+        var like_count: Int?
+        var comment_count: Int?
+        var created_at: Date?
+        var author: ProfileRow?
+        func entry(liked mine: Bool) -> LogEntry {
+            LogEntry(id: id ?? UUID(), userId: user_id, showId: show_id, showName: show_name, posterPath: poster_path,
+                     seasonNumber: season_number, episodeNumber: episode_number, watchedOn: DateParsing.localDay(watched_on) ?? Date(),
+                     rating: rating, liked: liked, rewatch: rewatch, review: review, containsSpoilers: contains_spoilers, tags: tags,
+                     createdAt: created_at ?? Date(), likeCount: like_count ?? 0, commentCount: comment_count ?? 0, likedByMe: mine,
+                     author: author?.publicProfile)
+        }
+        func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: Keys.self)
+            try c.encodeIfPresent(id, forKey: .id)
+            try c.encode(user_id, forKey: .user_id); try c.encode(show_id, forKey: .show_id); try c.encode(show_name, forKey: .show_name)
+            try c.encode(poster_path, forKey: .poster_path); try c.encode(season_number, forKey: .season_number)
+            try c.encode(episode_number, forKey: .episode_number); try c.encode(watched_on, forKey: .watched_on)
+            try c.encode(rating, forKey: .rating); try c.encode(liked, forKey: .liked); try c.encode(rewatch, forKey: .rewatch)
+            try c.encode(review, forKey: .review); try c.encode(contains_spoilers, forKey: .contains_spoilers); try c.encode(tags, forKey: .tags)
+        }
+        enum Keys: String, CodingKey {
+            case id, user_id, show_id, show_name, poster_path, season_number, episode_number, watched_on, rating, liked, rewatch, review, contains_spoilers, tags
+        }
+    }
+
+    struct RatingRow: Codable, Sendable {
+        var user_id: UUID
+        var show_id: Int
+        var show_name: String
+        var poster_path: String?
+        var rating: Int?
+        var liked: Bool
+        func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: Keys.self)
+            try c.encode(user_id, forKey: .user_id); try c.encode(show_id, forKey: .show_id); try c.encode(show_name, forKey: .show_name)
+            try c.encode(poster_path, forKey: .poster_path); try c.encode(rating, forKey: .rating); try c.encode(liked, forKey: .liked)
+        }
+        enum Keys: String, CodingKey { case user_id, show_id, show_name, poster_path, rating, liked }
+    }
+
+    struct FollowRow: Codable, Sendable {
+        var follower_id: UUID
+        var followee_id: UUID
+        var follower: ProfileRow?
+        var followee: ProfileRow?
+    }
+
+    struct FavoriteRow: Codable, Sendable { var user_id: UUID; var position: Int; var show_id: Int; var show_name: String; var poster_path: String? }
+
+    struct CommentRow: Codable, Sendable {
+        var id: UUID
+        var target_type: String
+        var target_id: UUID
+        var author_id: UUID
+        var body: String
+        var created_at: Date
+        var author: ProfileRow?
+        var comment: Comment {
+            Comment(id: id, targetType: CommentTarget(rawValue: target_type) ?? .log, targetId: target_id, authorId: author_id, body: body,
+                    createdAt: created_at, author: author?.publicProfile)
+        }
+    }
+    struct NewComment: Codable, Sendable { var target_type: String; var target_id: UUID; var author_id: UUID; var body: String }
+
+    struct ActivityRow: Codable, Sendable {
+        var id: UUID
+        var actor_id: UUID
+        var kind: String
+        var subject_user_id: UUID?
+        var show_id: Int?
+        var show_name: String?
+        var poster_path: String?
+        var rating: Int?
+        var target_id: UUID?
+        var target_title: String?
+        var created_at: Date
+        var actor: ProfileRow?
+        var subject: ProfileRow?
+        var item: ActivityItem? {
+            ActivityKind(rawValue: kind).map {
+                ActivityItem(id: id, actorId: actor_id, kind: $0, subjectUserId: subject_user_id, showId: show_id, showName: show_name,
+                             posterPath: poster_path, rating: rating, targetId: target_id, targetTitle: target_title, createdAt: created_at,
+                             actor: actor?.publicProfile, subject: subject?.publicProfile)
+            }
+        }
+    }
+
+    struct HistogramRow: Codable, Sendable { var counts: [Int]?; var likes: Int?; var watched: Int? }
+    struct SummaryRow: Codable, Sendable {
+        var followers: Int; var following: Int; var is_following: Bool; var dramas_watched: Int; var this_year: Int; var list_count: Int
+    }
+    struct TrendingRow: Codable, Sendable { var show_id: Int; var show_name: String?; var poster_path: String?; var friends: Int }
 
     struct ProgressRow: Codable, Sendable {
         var user_id: UUID
@@ -113,22 +249,6 @@ final class SupabaseBackend: Backend {
         var episode_number: Int
         var runtime_minutes: Int
         var watched_at: Date
-    }
-
-    struct ReviewRow: Codable, Sendable {
-        var id: UUID?
-        var user_id: UUID
-        var show_id: Int
-        var show_name: String
-        var rating: Int
-        var body: String
-        var contains_spoilers: Bool
-        var created_at: Date?
-        var author: ProfileRow?
-        var review: Review {
-            Review(id: id ?? UUID(), userId: user_id, showId: show_id, showName: show_name, rating: rating, body: body,
-                   containsSpoilers: contains_spoilers, createdAt: created_at ?? Date(), author: author?.publicProfile)
-        }
     }
 
     struct BoardRow: Codable, Sendable { var id: String; var title: String; var subtitle: String; var symbol: String; var sort: Int }
@@ -310,25 +430,72 @@ final class SupabaseBackend: Backend {
         }
     }
 
-    func customLists() async throws -> [CustomList] {
-        let id = try await uid()
-        return try await wrap {
-            let rows: [ListRow] = try await client.from("custom_lists").select("*, custom_list_items(*)").eq("user_id", value: id)
-                .order("created_at").execute().value
-            return rows.map { CustomList(id: $0.id, name: $0.name, emoji: $0.emoji, items: ($0.custom_list_items ?? []).map(\.snapshot), createdAt: $0.created_at ?? Date()) }
+    func watchlist(userId: UUID) async throws -> [DramaSnapshot] {
+        try await wrap {
+            let rows: [LibraryRow] = try await client.from("library_items").select().eq("user_id", value: userId)
+                .eq("status", value: WatchStatus.planToWatch.rawValue).order("updated_at", ascending: false).limit(500).execute().value
+            return rows.map(\.snapshot)
         }
     }
 
-    func createList(name: String, emoji: String?) async throws -> CustomList {
-        let id = try await uid()
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
-        guard (1...40).contains(trimmed.count) else { throw BackendError.invalidInput("List names are 1–40 characters.") }
-        if ProfanityFilter.shared.containsProfanity(trimmed) { throw BackendError.profanity }
-        return try await wrap {
-            let row: ListRow = try await client.from("custom_lists")
-                .insert(ListRow(id: UUID(), user_id: id, name: trimmed, emoji: emoji, created_at: Date())).select().single().execute().value
-            return CustomList(id: row.id, name: row.name, emoji: row.emoji, items: [], createdAt: row.created_at ?? Date())
+    // MARK: Lists
+
+    private static let listSelect = "*,custom_list_items(*),owner:profiles!custom_lists_user_id_fkey(\(authorColumns))"
+
+    private func decorateLists(_ rows: [ListRow]) async -> [CustomList] {
+        let liked = await myLikes(.list, ids: rows.map(\.id))
+        return rows.map { $0.list(liked: liked.contains($0.id)) }
+    }
+
+    func lists(ownerId: UUID?) async throws -> [CustomList] {
+        let owner: UUID
+        if let ownerId { owner = ownerId } else { owner = try await uid() }
+        let rows: [ListRow] = try await wrap {
+            try await client.from("custom_lists").select(Self.listSelect).eq("user_id", value: owner).order("created_at", ascending: false).execute().value
         }
+        return await decorateLists(rows)
+    }
+
+    func list(id: UUID) async throws -> CustomList? {
+        let rows: [ListRow] = try await wrap {
+            try await client.from("custom_lists").select(Self.listSelect).eq("id", value: id).limit(1).execute().value
+        }
+        return await decorateLists(rows).first
+    }
+
+    func popularLists(showId: Int?) async throws -> [CustomList] {
+        let rows: [ListRow] = try await wrap {
+            if let showId {
+                let items: [ListItemRow] = try await client.from("custom_list_items").select().eq("show_id", value: showId).limit(200).execute().value
+                let ids = Array(Set(items.map(\.list_id)))
+                guard !ids.isEmpty else { return [] }
+                return try await client.from("custom_lists").select(Self.listSelect).eq("is_public", value: true).in("id", values: ids)
+                    .order("like_count", ascending: false).limit(20).execute().value
+            }
+            return try await client.from("custom_lists").select(Self.listSelect).eq("is_public", value: true)
+                .order("like_count", ascending: false).limit(30).execute().value
+        }
+        return await decorateLists(rows)
+    }
+
+    func saveList(_ draft: ListDraft) async throws -> CustomList {
+        let me = try await uid()
+        let name = draft.name.trimmingCharacters(in: .whitespaces)
+        guard (1...60).contains(name.count) else { throw BackendError.invalidInput("List names are 1–60 characters.") }
+        if ProfanityFilter.shared.containsProfanity(name) { throw BackendError.profanity }
+        if !draft.description.isEmpty { try validatePost(draft.description) }
+        for e in draft.entries where !e.note.isEmpty { try validatePost(e.note) }
+        let listId = draft.id ?? UUID()
+        try await wrap {
+            let row = NewList(id: listId, user_id: me, name: name, emoji: draft.emoji, description: draft.description, ranked: draft.ranked, is_public: draft.isPublic)
+            try await client.from("custom_lists").upsert(row, onConflict: "id", returning: .minimal).execute()
+            // Replace entries so order and notes always match the editor.
+            try await client.from("custom_list_items").delete().eq("list_id", value: listId).execute()
+            let items = draft.entries.enumerated().map { ListItemRow(list: listId, s: $0.element.snapshot, position: $0.offset + 1, note: $0.element.note) }
+            if !items.isEmpty { try await client.from("custom_list_items").insert(items, returning: .minimal).execute() }
+        }
+        guard let saved = try await list(id: listId) else { throw BackendError.server("Couldn't load the saved list.") }
+        return saved
     }
 
     func deleteList(id: UUID) async throws {
@@ -336,9 +503,12 @@ final class SupabaseBackend: Backend {
     }
 
     func addToList(id: UUID, snapshot s: DramaSnapshot) async throws {
-        let row = ListItemRow(list_id: id, show_id: s.showId, show_name: s.name, poster_path: s.posterPath, genres: s.genres,
-                              total_episodes: s.totalEpisodes, runtime_minutes: s.runtimeMinutes, year: s.year)
-        try await wrap { try await client.from("custom_list_items").upsert(row, onConflict: "list_id,show_id", returning: .minimal).execute() }
+        try await wrap {
+            let existing: [ListItemRow] = try await client.from("custom_list_items").select().eq("list_id", value: id).execute().value
+            guard !existing.contains(where: { $0.show_id == s.showId }) else { return }
+            let row = ListItemRow(list: id, s: s, position: (existing.compactMap(\.position).max() ?? 0) + 1, note: "")
+            try await client.from("custom_list_items").insert(row, returning: .minimal).execute()
+        }
     }
 
     func removeFromList(id: UUID, showId: Int) async throws {
@@ -371,38 +541,249 @@ final class SupabaseBackend: Backend {
         }
     }
 
-    // MARK: Reviews
+    // MARK: Diary & reviews
 
-    private static let reviewSelect = "id,user_id,show_id,show_name,rating,body,contains_spoilers,created_at,author:profiles!reviews_user_id_fkey(\(authorColumns))"
+    private static let logSelect = "*,author:profiles!log_entries_user_id_fkey(\(authorColumns))"
 
-    func reviews(showId: Int) async throws -> [Review] {
-        try await wrap {
-            let rows: [ReviewRow] = try await client.from("reviews").select(Self.reviewSelect).eq("show_id", value: showId)
-                .order("created_at", ascending: false).limit(100).execute().value
-            return rows.map(\.review)
-        }
+    private func decorateLogs(_ rows: [LogRow]) async -> [LogEntry] {
+        let liked = await myLikes(.log, ids: rows.compactMap(\.id))
+        return rows.map { $0.entry(liked: $0.id.map(liked.contains) ?? false) }
     }
 
-    func myReviews() async throws -> [Review] {
-        let id = try await uid()
+    func saveLog(_ draft: LogDraft) async throws -> LogEntry {
+        let me = try await uid()
+        if let r = draft.rating, !(1...10).contains(r) { throw BackendError.invalidInput("Ratings go from ½ to 5 stars.") }
+        let review = draft.review.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !review.isEmpty {
+            try validatePost(review)
+            guard try await hasAcceptedTerms(version: Legal.termsVersion) else { throw BackendError.termsNotAccepted }
+        }
+        let tags = try Self.validateTags(draft.tags)
+        let s = draft.snapshot
+        let row = LogRow(id: draft.id ?? UUID(), user_id: me, show_id: s.showId, show_name: s.name, poster_path: s.posterPath,
+                         season_number: draft.episodeNumber == nil ? nil : (draft.seasonNumber ?? 1), episode_number: draft.episodeNumber,
+                         watched_on: DateParsing.localDayString(draft.watchedOn), rating: draft.rating, liked: draft.liked, rewatch: draft.rewatch,
+                         review: review, contains_spoilers: draft.containsSpoilers, tags: tags)
+        let saved: LogRow = try await wrap {
+            try await client.from("log_entries").upsert(row, onConflict: "id").select(Self.logSelect).single().execute().value
+        }
+        // A whole-series log also sets the drama rating/heart; an episode heart hearts the drama.
+        let current = try? await myRating(showId: s.showId)
+        if draft.episodeNumber == nil {
+            try await setRating(s, rating: draft.rating ?? current?.rating, liked: draft.liked || (current?.liked ?? false))
+            if (try? await library())?.first(where: { $0.showId == s.showId })?.status != .completed {
+                try await setStatus(.completed, for: s)
+            }
+        } else if draft.liked && current?.liked != true {
+            try await setRating(s, rating: current?.rating, liked: true)
+        }
+        return saved.entry(liked: false)
+    }
+
+    func deleteLog(id: UUID) async throws {
+        try await wrap { try await client.from("log_entries").delete().eq("id", value: id).execute() }
+    }
+
+    func diary(userId: UUID?) async throws -> [LogEntry] {
+        let user: UUID
+        if let userId { user = userId } else { user = try await uid() }
+        let rows: [LogRow] = try await wrap {
+            try await client.from("log_entries").select(Self.logSelect).eq("user_id", value: user)
+                .order("watched_on", ascending: false).order("created_at", ascending: false).limit(1000).execute().value
+        }
+        return await decorateLogs(rows)
+    }
+
+    func log(id: UUID) async throws -> LogEntry? {
+        let rows: [LogRow] = try await wrap { try await client.from("log_entries").select(Self.logSelect).eq("id", value: id).limit(1).execute().value }
+        return await decorateLogs(rows).first
+    }
+
+    func popularReviews(showId: Int?) async throws -> [LogEntry] {
+        let rows: [LogRow] = try await wrap {
+            var q = client.from("log_entries").select(Self.logSelect).neq("review", value: "")
+            if let showId { q = q.eq("show_id", value: showId) } else {
+                q = q.gte("created_at", value: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-7 * 86_400)))
+            }
+            return try await q.order("like_count", ascending: false).order("created_at", ascending: false).limit(50).execute().value
+        }
+        return await decorateLogs(rows)
+    }
+
+    func friendsReviews(showId: Int) async throws -> [LogEntry] {
+        let ids = try await following(userId: uid()).map(\.id)
+        guard !ids.isEmpty else { return [] }
+        let rows: [LogRow] = try await wrap {
+            try await client.from("log_entries").select(Self.logSelect).eq("show_id", value: showId).in("user_id", values: ids)
+                .order("watched_on", ascending: false).limit(50).execute().value
+        }
+        return await decorateLogs(rows)
+    }
+
+    func myRating(showId: Int) async throws -> DramaRating? {
+        guard let me = try? await uid() else { return nil }
         return try await wrap {
-            let rows: [ReviewRow] = try await client.from("reviews").select(Self.reviewSelect).eq("user_id", value: id).execute().value
-            return rows.map(\.review)
+            let rows: [RatingRow] = try await client.from("drama_ratings").select().eq("user_id", value: me).eq("show_id", value: showId).limit(1).execute().value
+            return rows.first.map { DramaRating(showId: $0.show_id, rating: $0.rating, liked: $0.liked) }
         }
     }
 
-    func saveReview(showId: Int, showName: String, rating: Int, body: String, spoilers: Bool) async throws {
-        let id = try await uid()
-        guard (1...10).contains(rating) else { throw BackendError.invalidInput("Ratings go from 1 to 10.") }
-        if !body.isEmpty { try validatePost(body) }
-        let row = ReviewRow(id: nil, user_id: id, show_id: showId, show_name: showName, rating: rating,
-                            body: body.trimmingCharacters(in: .whitespacesAndNewlines), contains_spoilers: spoilers)
-        try await wrap { try await client.from("reviews").upsert(row, onConflict: "user_id,show_id", returning: .minimal).execute() }
+    func setRating(_ s: DramaSnapshot, rating: Int?, liked: Bool) async throws {
+        let me = try await uid()
+        if let r = rating, !(1...10).contains(r) { throw BackendError.invalidInput("Ratings go from ½ to 5 stars.") }
+        try await wrap {
+            if rating == nil && !liked {
+                try await client.from("drama_ratings").delete().eq("user_id", value: me).eq("show_id", value: s.showId).execute()
+            } else {
+                try await client.from("drama_ratings").upsert(RatingRow(user_id: me, show_id: s.showId, show_name: s.name, poster_path: s.posterPath,
+                                                                       rating: rating, liked: liked), onConflict: "user_id,show_id", returning: .minimal).execute()
+            }
+        }
     }
 
-    func deleteReview(showId: Int) async throws {
-        let id = try await uid()
-        try await wrap { try await client.from("reviews").delete().eq("user_id", value: id).eq("show_id", value: showId).execute() }
+    func histogram(showId: Int) async throws -> RatingHistogram {
+        try await wrap {
+            let row: HistogramRow = try await client.rpc("rating_histogram", params: ["p_show": showId]).execute().value
+            let counts = row.counts ?? []
+            return RatingHistogram(counts: counts.count == 10 ? counts : Array(repeating: 0, count: 10), likes: row.likes ?? 0, watched: row.watched ?? 0)
+        }
+    }
+
+    func likedDramas(userId: UUID) async throws -> [DramaSnapshot] {
+        try await wrap {
+            let rows: [RatingRow] = try await client.from("drama_ratings").select().eq("user_id", value: userId).eq("liked", value: true)
+                .order("updated_at", ascending: false).limit(500).execute().value
+            return rows.map { DramaSnapshot(showId: $0.show_id, name: $0.show_name, posterPath: $0.poster_path, genres: [], totalEpisodes: 0, runtimeMinutes: 60, year: nil) }
+        }
+    }
+
+    private func likedIds(_ userId: UUID, _ type: ReportTarget) async throws -> [UUID] {
+        try await wrap {
+            let rows: [LikeRow] = try await client.from("likes").select().eq("user_id", value: userId).eq("target_type", value: type.rawValue)
+                .order("created_at", ascending: false).limit(200).execute().value
+            return rows.map(\.target_id)
+        }
+    }
+
+    func likedReviews(userId: UUID) async throws -> [LogEntry] {
+        let ids = try await likedIds(userId, .log)
+        guard !ids.isEmpty else { return [] }
+        let rows: [LogRow] = try await wrap { try await client.from("log_entries").select(Self.logSelect).in("id", values: ids).execute().value }
+        return await decorateLogs(rows)
+    }
+
+    func likedLists(userId: UUID) async throws -> [CustomList] {
+        let ids = try await likedIds(userId, .list)
+        guard !ids.isEmpty else { return [] }
+        let rows: [ListRow] = try await wrap { try await client.from("custom_lists").select(Self.listSelect).in("id", values: ids).execute().value }
+        return await decorateLists(rows)
+    }
+
+    // MARK: Social graph
+
+    func member(userId: UUID) async throws -> MemberSummary {
+        try await wrap {
+            let p: ProfileRow = try await client.from("profiles").select().eq("id", value: userId).single().execute().value
+            let s: SummaryRow = try await client.rpc("member_summary", params: ["p_user": userId]).execute().value
+            let favs: [FavoriteRow] = try await client.from("favorites").select().eq("user_id", value: userId).order("position").execute().value
+            return MemberSummary(profile: p.publicProfile, bio: p.bio ?? "", followers: s.followers, following: s.following, isFollowing: s.is_following,
+                                 dramasWatched: s.dramas_watched, thisYear: s.this_year, listCount: s.list_count,
+                                 favorites: favs.map { DramaSnapshot(showId: $0.show_id, name: $0.show_name, posterPath: $0.poster_path, genres: [], totalEpisodes: 0, runtimeMinutes: 60, year: nil) })
+        }
+    }
+
+    func setFollowing(userId: UUID, following: Bool) async throws {
+        let me = try await uid()
+        guard me != userId else { throw BackendError.invalidInput("You can't follow yourself.") }
+        try await wrap {
+            if following {
+                try await client.from("follows").upsert(FollowRow(follower_id: me, followee_id: userId), onConflict: "follower_id,followee_id",
+                                                        returning: .minimal, ignoreDuplicates: true).execute()
+            } else {
+                try await client.from("follows").delete().eq("follower_id", value: me).eq("followee_id", value: userId).execute()
+            }
+        }
+    }
+
+    func followers(userId: UUID) async throws -> [PublicProfile] {
+        try await wrap {
+            let rows: [FollowRow] = try await client.from("follows").select("follower_id,followee_id,follower:profiles!follows_follower_id_fkey(\(Self.authorColumns))")
+                .eq("followee_id", value: userId).order("created_at", ascending: false).limit(500).execute().value
+            return rows.compactMap { $0.follower?.publicProfile }
+        }
+    }
+
+    func following(userId: UUID) async throws -> [PublicProfile] {
+        try await wrap {
+            let rows: [FollowRow] = try await client.from("follows").select("follower_id,followee_id,followee:profiles!follows_followee_id_fkey(\(Self.authorColumns))")
+                .eq("follower_id", value: userId).order("created_at", ascending: false).limit(500).execute().value
+            return rows.compactMap { $0.followee?.publicProfile }
+        }
+    }
+
+    func searchMembers(_ query: String) async throws -> [PublicProfile] {
+        let q = query.trimmingCharacters(in: .whitespaces).filter { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "." }
+        guard !q.isEmpty else { return [] }
+        return try await wrap {
+            let rows: [ProfileRow] = try await client.from("profiles").select(Self.authorColumns).ilike("username", pattern: "%\(q)%").limit(30).execute().value
+            return rows.map(\.publicProfile)
+        }
+    }
+
+    private static let activitySelect = "*,actor:profiles!activities_actor_id_fkey(\(authorColumns)),subject:profiles!activities_subject_user_id_fkey(\(authorColumns))"
+
+    func activity(_ scope: ActivityScope) async throws -> [ActivityItem] {
+        let me = try await uid()
+        let rows: [ActivityRow] = try await wrap {
+            var q = client.from("activities").select(Self.activitySelect)
+            switch scope {
+            case .friends: q = q.neq("actor_id", value: me).or("subject_user_id.is.null,subject_user_id.neq.\(me.uuidString.lowercased())")
+            case .you: q = q.eq("actor_id", value: me)
+            case .incoming: q = q.eq("subject_user_id", value: me).neq("actor_id", value: me)
+            }
+            return try await q.order("created_at", ascending: false).limit(100).execute().value
+        }
+        return rows.compactMap(\.item)
+    }
+
+    func trendingWithFriends() async throws -> [TrendingDrama] {
+        try await wrap {
+            let rows: [TrendingRow] = try await client.rpc("friends_trending").execute().value
+            return rows.map { TrendingDrama(snapshot: DramaSnapshot(showId: $0.show_id, name: $0.show_name ?? "", posterPath: $0.poster_path, genres: [],
+                                                                    totalEpisodes: 0, runtimeMinutes: 60, year: nil), friends: $0.friends) }
+        }
+    }
+
+    func setFavorites(_ favorites: [DramaSnapshot]) async throws {
+        let me = try await uid()
+        guard favorites.count <= 4 else { throw BackendError.invalidInput("Pick up to 4 favorites.") }
+        try await wrap {
+            try await client.from("favorites").delete().eq("user_id", value: me).execute()
+            let rows = favorites.enumerated().map { FavoriteRow(user_id: me, position: $0.offset + 1, show_id: $0.element.showId, show_name: $0.element.name, poster_path: $0.element.posterPath) }
+            if !rows.isEmpty { try await client.from("favorites").insert(rows, returning: .minimal).execute() }
+        }
+    }
+
+    private static let commentSelect = "*,author:profiles!comments_author_id_fkey(\(authorColumns))"
+
+    func comments(target: CommentTarget, id: UUID) async throws -> [Comment] {
+        try await wrap {
+            let rows: [CommentRow] = try await client.from("comments").select(Self.commentSelect).eq("target_type", value: target.rawValue)
+                .eq("target_id", value: id).order("created_at").limit(500).execute().value
+            return rows.map(\.comment)
+        }
+    }
+
+    func addComment(target: CommentTarget, id: UUID, body: String) async throws -> Comment {
+        let me = try await uid()
+        try validatePost(body)
+        guard try await hasAcceptedTerms(version: Legal.termsVersion) else { throw BackendError.termsNotAccepted }
+        return try await wrap {
+            let row: CommentRow = try await client.from("comments")
+                .insert(NewComment(target_type: target.rawValue, target_id: id, author_id: me, body: body.trimmingCharacters(in: .whitespacesAndNewlines)))
+                .select(Self.commentSelect).single().execute().value
+            return row.comment
+        }
     }
 
     // MARK: Community
@@ -484,7 +865,9 @@ final class SupabaseBackend: Backend {
         switch target {
         case .thread: table = "threads"
         case .post: table = "posts"
-        case .review: table = "reviews"
+        case .log: table = "log_entries"
+        case .list: table = "custom_lists"
+        case .comment: table = "comments"
         case .user: return
         }
         try await wrap { try await client.from(table).delete().eq("id", value: id).execute() }

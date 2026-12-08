@@ -2,73 +2,245 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-struct ProfileView: View {
+/// Profile tab: the signed-in member's profile (or a sign-in prompt).
+struct MyProfileView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        ScrollView {
-            if let p = model.profile {
-                VStack(spacing: 20) {
-                    header(p)
-                    plusCard
-                    badges
-                    statsTeaser
-                    if model.isDemoBackend {
-                        Text("Demo mode: your account and lists are stored on this iPhone until the KDramaVerse server is connected.")
-                            .font(.caption).foregroundStyle(Theme.textDim).multilineTextAlignment(.center)
-                    }
-                }
-                .padding(16)
+        Group {
+            if let me = model.userID, model.profile != nil {
+                MemberProfileView(userId: me)
             } else {
-                VStack(spacing: 16) {
-                    EmptyState(symbol: "person.crop.circle.badge.plus", title: "Join KDramaVerse",
-                               message: "Create a profile to rate dramas, join discussions and get new-episode alerts.")
-                    Button("Sign In") { model.showAuth = true }.buttonStyle(PrimaryButtonStyle()).padding(.horizontal, 40)
-                    NavigationLink("Settings & Legal", value: Route.settings).foregroundStyle(Theme.roseSoft)
+                ScrollView {
+                    VStack(spacing: 16) {
+                        EmptyState(symbol: "person.crop.circle.badge.plus", title: "Join KDramaVerse",
+                                   message: "Keep a diary of every drama and episode, rate in half-stars, write reviews, make lists and follow friends.")
+                        Button("Sign In") { model.showAuth = true }.buttonStyle(PrimaryButtonStyle()).padding(.horizontal, 40)
+                        NavigationLink("Settings & Legal", value: Route.settings).foregroundStyle(Theme.roseSoft)
+                    }
+                    .padding(.top, 60)
                 }
-                .padding(.top, 60)
-            }
-        }
-        .screenBackground()
-        .navigationTitle("Profile")
-        .toolbar {
-            if model.profile != nil {
-                ToolbarItem(placement: .primaryAction) {
-                    NavigationLink(value: Route.settings) { Image(systemName: "gearshape.fill") }.accessibilityLabel("Settings")
-                }
+                .screenBackground()
+                .navigationTitle("Profile")
             }
         }
         .accessibilityIdentifier("profileScreen")
     }
+}
 
-    private func header(_ p: Profile) -> some View {
-        VStack(spacing: 10) {
-            AvatarView(profile: p.publicProfile, size: 104)
-            UserNameLabel(profile: p.publicProfile, font: Theme.title(26))
-            if !p.bio.isEmpty { Text(p.bio).font(.subheadline).foregroundStyle(Theme.textDim).multilineTextAlignment(.center) }
-            Text("Member since \(p.createdAt.formatted(.dateTime.month(.wide).year()))").font(.caption).foregroundStyle(Theme.textDim.opacity(0.8))
-            NavigationLink(value: Route.editProfile) {
-                Label("Edit Profile", systemImage: "pencil").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    .padding(.horizontal, 18).padding(.vertical, 9).background(Theme.elevated, in: Capsule())
+enum ProfileTab: String, CaseIterable, Identifiable {
+    case watchlist, diary, reviews, lists, likes
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+}
+
+/// Any member's profile: Top 4, recent activity, stats, follow graph and Watchlist / Diary / Reviews / Lists / Likes.
+struct MemberProfileView: View {
+    @Environment(AppModel.self) private var model
+    let userId: UUID
+    @State private var summary: MemberSummary?
+    @State private var diary: [LogEntry] = []
+    @State private var watchlist: [DramaSnapshot] = []
+    @State private var lists: [CustomList] = []
+    @State private var likedDramas: [DramaSnapshot] = []
+    @State private var likedReviews: [LogEntry] = []
+    @State private var likedLists: [CustomList] = []
+    @State private var tab: ProfileTab = .diary
+    @State private var reporting = false
+    @State private var editingFavorites = false
+    @State private var error: String?
+
+    private var isMe: Bool { userId == model.userID }
+
+    var body: some View {
+        ScrollView {
+            if let s = summary {
+                VStack(alignment: .leading, spacing: 22) {
+                    header(s)
+                    favorites(s)
+                    if !diary.isEmpty { recent }
+                    if isMe { ownExtras }
+                    ratingsSpread
+                    VStack(alignment: .leading, spacing: 12) {
+                        SegmentBar(items: ProfileTab.allCases, selection: $tab) { $0.title }.padding(.horizontal, -16)
+                        tabContent
+                    }
+                }
+                .padding(16)
+            } else if let error {
+                EmptyState(symbol: "person.crop.circle.badge.exclamationmark", title: "Couldn't load profile", message: error).padding(.top, 80)
+            } else {
+                ProgressView().frame(maxWidth: .infinity).padding(80)
             }
-            .accessibilityIdentifier("editProfileButton")
+        }
+        .screenBackground()
+        .navigationTitle(summary?.profile.username ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if isMe {
+                ToolbarItem(placement: .primaryAction) {
+                    NavigationLink(value: Route.settings) { Image(systemName: "gearshape.fill") }.accessibilityLabel("Settings")
+                }
+            } else if summary != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    ContentMenu(target: .user, id: userId, authorId: userId, onChange: { model.revision += 1 }, reporting: $reporting)
+                }
+            }
+        }
+        .sheet(isPresented: $reporting) { ReportSheet(target: .user, id: userId) }
+        .sheet(isPresented: $editingFavorites) { FavoritesEditor(initial: summary?.favorites ?? []) { Task { await load() } } }
+        .task(id: "\(model.revision)-\(model.followingIDs.contains(userId))") { await load() }
+        .task(id: tab) { await loadLikes() }
+        .refreshable { await load() }
+        .accessibilityIdentifier(isMe ? "myProfileScreen" : "memberScreen")
+    }
+
+    // MARK: Sections
+
+    private func header(_ s: MemberSummary) -> some View {
+        VStack(spacing: 10) {
+            AvatarView(profile: s.profile, size: 92)
+            UserNameLabel(profile: s.profile, font: Theme.title(24))
+            if !s.bio.isEmpty { Text(s.bio).font(.subheadline).foregroundStyle(Theme.textDim).multilineTextAlignment(.center) }
+            if isMe {
+                NavigationLink(value: Route.editProfile) {
+                    Label("Edit Profile", systemImage: "pencil").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                        .padding(.horizontal, 18).padding(.vertical, 8).background(Theme.elevated, in: Capsule())
+                }
+                .accessibilityIdentifier("editProfileButton")
+            } else {
+                FollowButton(userId: userId)
+            }
+            HStack(spacing: 0) {
+                count("\(s.dramasWatched)", "Dramas", nil)
+                count("\(s.thisYear)", "This year", nil)
+                count("\(s.listCount)", "Lists", nil)
+                count("\(s.following)", "Following", .following(userId))
+                count("\(s.followers)", "Followers", .followers(userId))
+            }
+            .padding(.top, 6)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 18)
-        .background(
-            RadialGradient(colors: [p.isPlus ? p.nameColor.color.opacity(0.35) : Theme.rose.opacity(0.25), .clear], center: .top, startRadius: 10, endRadius: 260)
-        )
+        .padding(.vertical, 16)
+        .background(RadialGradient(colors: [s.profile.isPlus ? s.profile.nameColor.color.opacity(0.3) : Theme.rose.opacity(0.22), .clear],
+                                   center: .top, startRadius: 10, endRadius: 240))
         .card(24)
+    }
+
+    @ViewBuilder private func count(_ value: String, _ label: String, _ route: Route?) -> some View {
+        let content = VStack(spacing: 2) {
+            Text(value).font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
+            Text(label).font(.caption2).foregroundStyle(Theme.textDim)
+        }
+        .frame(maxWidth: .infinity)
+        if let route { NavigationLink(value: route) { content }.buttonStyle(.plain) } else { content }
+    }
+
+    private func favorites(_ s: MemberSummary) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("FAVORITE DRAMAS").font(.caption.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+                Spacer()
+                if isMe { Button("Edit") { editingFavorites = true }.font(.caption.weight(.bold)).foregroundStyle(Theme.roseSoft) }
+            }
+            HStack(spacing: 10) {
+                ForEach(0..<4, id: \.self) { i in
+                    if i < s.favorites.count {
+                        NavigationLink(value: Route.drama(s.favorites[i].showId)) {
+                            PosterView(showId: s.favorites[i].showId, title: s.favorites[i].name, posterPath: s.favorites[i].posterPath)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        RoundedRectangle(cornerRadius: 14).fill(Theme.card).aspectRatio(2 / 3, contentMode: .fit)
+                            .overlay(Image(systemName: isMe ? "plus" : "heart").foregroundStyle(Theme.textDim))
+                            .onTapGesture { if isMe { editingFavorites = true } }
+                    }
+                }
+            }
+        }
+        .accessibilityIdentifier("topFour")
+    }
+
+    private var recent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("RECENT ACTIVITY").font(.caption.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+                Spacer()
+                NavigationLink("All", value: Route.diary(userId)).font(.caption.weight(.bold)).foregroundStyle(Theme.roseSoft)
+            }
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(diary.prefix(4)) { e in
+                    NavigationLink(value: Route.review(e.id)) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            PosterView(showId: e.showId, title: e.showName, posterPath: e.posterPath)
+                            HStack(spacing: 3) {
+                                StarsView(rating10: e.rating, size: 8)
+                                if e.liked { Image(systemName: "heart.fill").font(.system(size: 8)).foregroundStyle(Theme.rose) }
+                                if e.hasReview { Image(systemName: "text.alignleft").font(.system(size: 8)).foregroundStyle(Theme.textDim) }
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+                ForEach(0..<max(0, 4 - diary.prefix(4).count), id: \.self) { _ in Color.clear.aspectRatio(2 / 3, contentMode: .fit) }
+            }
+        }
+    }
+
+    @ViewBuilder private var ownExtras: some View {
+        plusCard
+        let st = model.stats
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("STATS").font(.caption.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+                Spacer()
+                NavigationLink("See all", value: Route.stats).font(.caption.weight(.bold)).foregroundStyle(Theme.roseSoft)
+            }
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                tile("\(st.episodesWatched)", "Episodes")
+                tile(String(format: "%.0f h", st.hoursWatched), "Watched")
+                tile(st.averageRating.map { String(format: "%.1f★", $0) } ?? "–", "Avg rating")
+            }
+            NavigationLink(value: Route.yearInReview) {
+                HStack {
+                    Image(systemName: "sparkles").foregroundStyle(Theme.plusGradient)
+                    Text("\(String(st.year)) Year in Review").font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
+                    if !model.isPlus { PlusTag() }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textDim)
+                }
+                .padding(14).card(14)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("yearInReviewLink")
+            NavigationLink(value: Route.tracking) {
+                HStack {
+                    Image(systemName: "play.tv.fill").foregroundStyle(Theme.roseSoft)
+                    Text("Watching & episode tracker").font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
+                    Spacer()
+                    Text("\(model.library.filter { $0.status == .watching }.count)").foregroundStyle(Theme.textDim)
+                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textDim)
+                }
+                .padding(14).card(14)
+            }
+            .buttonStyle(.plain)
+            badges
+        }
+    }
+
+    private func tile(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value).font(Theme.title(20)).foregroundStyle(Theme.text).minimumScaleFactor(0.7).lineLimit(1)
+            Text(label).font(.caption2).foregroundStyle(Theme.textDim)
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 12).card(14)
     }
 
     @ViewBuilder private var plusCard: some View {
         if model.isPlus {
             HStack(spacing: 12) {
-                Image(systemName: "crown.fill").font(.title2).foregroundStyle(Theme.plusGradient)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("KDramaVerse Plus").font(.headline).foregroundStyle(Theme.text)
-                    Text("Ad-free · extended stats · exclusive perks").font(.caption).foregroundStyle(Theme.textDim)
-                }
+                Image(systemName: "crown.fill").font(.title3).foregroundStyle(Theme.plusGradient)
+                Text("KDramaVerse Plus").font(.headline).foregroundStyle(Theme.text)
                 Spacer()
                 Button("Manage") { model.showPaywall = true }.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.roseSoft)
             }
@@ -79,7 +251,7 @@ struct ProfileView: View {
                     Image(systemName: "crown.fill").font(.title2).foregroundStyle(Theme.plumDeep)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Get KDramaVerse Plus").font(.headline).foregroundStyle(Theme.plumDeep)
-                        Text("No ads, extended stats, GIF avatars & name colors").font(.caption).foregroundStyle(Theme.plumDeep.opacity(0.8))
+                        Text("No ads, Year in Review, GIF avatars & name colors").font(.caption).foregroundStyle(Theme.plumDeep.opacity(0.8))
                     }
                     Spacer()
                     Image(systemName: "chevron.right").foregroundStyle(Theme.plumDeep)
@@ -92,66 +264,159 @@ struct ProfileView: View {
     }
 
     private var badges: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "Badges")
-            let earned = model.allBadges
-            if earned.isEmpty { Text("Write a review or finish a drama to earn your first badge.").font(.subheadline).foregroundStyle(Theme.textDim) }
-            let locked = BadgeCatalog.all.filter { b in !earned.contains(b) }
+        let earned = model.allBadges
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("BADGES").font(.caption.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 8) {
                 ForEach(earned) { BadgeChip(badge: $0) }
-                ForEach(locked) { b in
-                    BadgeChip(badge: b).opacity(0.35)
-                        .overlay(alignment: .topTrailing) { Image(systemName: "lock.fill").font(.system(size: 9)).foregroundStyle(Theme.textDim) }
+                ForEach(BadgeCatalog.all.filter { !earned.contains($0) }) { b in BadgeChip(badge: b).opacity(0.35) }
+            }
+        }
+    }
+
+    private var memberHistogram: RatingHistogram? {
+        let rated = diary.filter { $0.episodeNumber == nil }.compactMap(\.rating)
+        guard !rated.isEmpty else { return nil }
+        var counts = Array(repeating: 0, count: 10)
+        for r in rated where (1...10).contains(r) { counts[r - 1] += 1 }
+        return RatingHistogram(counts: counts, likes: diary.filter(\.liked).count, watched: Set(diary.map(\.showId)).count)
+    }
+
+    @ViewBuilder private var ratingsSpread: some View {
+        if let h = memberHistogram {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("RATINGS").font(.caption.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+                RatingHistogramView(histogram: h)
+            }
+        }
+    }
+
+    // MARK: Tabs
+
+    @ViewBuilder private var tabContent: some View {
+        switch tab {
+        case .watchlist:
+            if watchlist.isEmpty { EmptyState(symbol: "bookmark", title: "Watchlist is empty", message: isMe ? "Tap the bookmark on any drama to save it for later." : "") }
+            posterGrid(watchlist)
+        case .diary:
+            if diary.isEmpty { EmptyState(symbol: "book.closed", title: "No diary entries", message: isMe ? "Tap + to log a drama or an episode." : "") }
+            VStack(spacing: 8) {
+                ForEach(diary.prefix(12)) { e in
+                    NavigationLink(value: Route.review(e.id)) { DiaryRow(entry: e).padding(10).card(14) }.buttonStyle(.plain)
                 }
+                if diary.count > 12 { NavigationLink("Full diary", value: Route.diary(userId)).foregroundStyle(Theme.roseSoft) }
+            }
+        case .reviews:
+            let reviews = diary.filter(\.hasReview)
+            if reviews.isEmpty { EmptyState(symbol: "text.quote", title: "No reviews yet", message: "") }
+            ForEach(reviews) { ReviewCard(entry: $0) }
+        case .lists:
+            if isMe { Button { model.newList() } label: { Label("New list", systemImage: "plus") }.buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("newListButton") }
+            if lists.isEmpty { EmptyState(symbol: "list.star", title: "No lists yet", message: "") }
+            ForEach(lists) { ListCard(list: $0, showOwner: false) }
+        case .likes:
+            if likedDramas.isEmpty && likedReviews.isEmpty && likedLists.isEmpty { EmptyState(symbol: "heart", title: "No likes yet", message: "") }
+            if !likedDramas.isEmpty {
+                Text("DRAMAS").font(.caption.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+                posterGrid(likedDramas)
+            }
+            if !likedReviews.isEmpty {
+                Text("REVIEWS").font(.caption.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+                ForEach(likedReviews) { ReviewCard(entry: $0) }
+            }
+            if !likedLists.isEmpty {
+                Text("LISTS").font(.caption.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+                ForEach(likedLists) { ListCard(list: $0) }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var statsTeaser: some View {
-        let s = model.stats
-        return VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Your Stats", action: "See all") { model.profilePath.append(Route.stats) }
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                tile("play.rectangle.fill", "\(s.episodesWatched)", "Episodes watched")
-                tile("clock.fill", String(format: "%.0f h", s.hoursWatched), "Time watched")
-                tile("checkmark.seal.fill", "\(s.completed)", "Completed")
-                tile("star.fill", s.averageRating.map { String(format: "%.1f", $0) } ?? "–", "Average rating")
+    private func posterGrid(_ items: [DramaSnapshot]) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 10) {
+            ForEach(items, id: \.showId) { s in
+                NavigationLink(value: Route.drama(s.showId)) { PosterView(showId: s.showId, title: s.name, posterPath: s.posterPath) }.buttonStyle(.plain)
             }
         }
     }
 
-    private func tile(_ symbol: String, _ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: symbol).foregroundStyle(Theme.roseSoft)
-            Text(value).font(Theme.title(24)).foregroundStyle(Theme.text)
-            Text(label).font(.caption).foregroundStyle(Theme.textDim)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14).card()
+    // MARK: Loading
+
+    private func load() async {
+        do {
+            summary = try await model.backend.member(userId: userId)
+            error = nil
+        } catch { self.error = error.localizedDescription }
+        async let d = try? model.backend.diary(userId: userId)
+        async let w = try? model.backend.watchlist(userId: userId)
+        async let l = try? model.backend.lists(ownerId: userId)
+        diary = await d ?? []
+        watchlist = await w ?? []
+        lists = await l ?? []
+    }
+
+    private func loadLikes() async {
+        guard tab == .likes else { return }
+        async let a = try? model.backend.likedDramas(userId: userId)
+        async let b = try? model.backend.likedReviews(userId: userId)
+        async let c = try? model.backend.likedLists(userId: userId)
+        likedDramas = await a ?? []
+        likedReviews = await b ?? []
+        likedLists = await c ?? []
     }
 }
 
-/// Simple wrapping layout for chips.
-struct FlowLayout: Layout {
-    var spacing: CGFloat = 8
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, rowH: CGFloat = 0, maxX: CGFloat = 0
-        for v in subviews {
-            let s = v.sizeThatFits(.unspecified)
-            if x > 0 && x + s.width > width { x = 0; y += rowH + spacing; rowH = 0 }
-            x += s.width + spacing; rowH = max(rowH, s.height); maxX = max(maxX, x - spacing)
-        }
-        return CGSize(width: min(maxX, width), height: y + rowH)
+/// Pick up to four favorite dramas for the profile.
+struct FavoritesEditor: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State var favorites: [DramaSnapshot]
+    var onSaved: () -> Void
+    @State private var picking = false
+
+    init(initial: [DramaSnapshot], onSaved: @escaping () -> Void) {
+        _favorites = State(initialValue: initial)
+        self.onSaved = onSaved
     }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, rowH: CGFloat = 0
-        for v in subviews {
-            let s = v.sizeThatFits(.unspecified)
-            if x > bounds.minX && x + s.width > bounds.maxX { x = bounds.minX; y += rowH + spacing; rowH = 0 }
-            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
-            x += s.width + spacing; rowH = max(rowH, s.height)
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(favorites, id: \.showId) { s in
+                        HStack(spacing: 12) {
+                            PosterView(showId: s.showId, title: s.name, posterPath: s.posterPath, width: 36)
+                            Text(s.name).foregroundStyle(Theme.text)
+                        }
+                    }
+                    .onMove { favorites.move(fromOffsets: $0, toOffset: $1) }
+                    .onDelete { favorites.remove(atOffsets: $0) }
+                    if favorites.count < 4 {
+                        Button { picking = true } label: { Label("Add a favorite", systemImage: "plus.circle.fill") }.foregroundStyle(Theme.roseSoft)
+                    }
+                } footer: { Text("Your Top 4 shows at the top of your profile.") }
+                .listRowBackground(Theme.card)
+            }
+            .environment(\.editMode, .constant(.active))
+            .scrollContentBackground(.hidden)
+            .screenBackground()
+            .navigationTitle("Favorite Dramas")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        model.run {
+                            try await model.backend.setFavorites(favorites)
+                            onSaved()
+                            dismiss()
+                        }
+                    }
+                    .bold()
+                }
+            }
+            .sheet(isPresented: $picking) {
+                DramaPickerSheet { s in if !favorites.contains(where: { $0.showId == s.showId }) && favorites.count < 4 { favorites.append(s) } }
+            }
         }
     }
 }
@@ -302,35 +567,5 @@ extension UIImage {
         return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
             draw(in: CGRect(x: (side - target.width) / 2, y: (side - target.height) / 2, width: target.width, height: target.height))
         }
-    }
-}
-
-struct PublicProfileView: View {
-    @Environment(AppModel.self) private var model
-    let userId: UUID
-    @State private var profile: PublicProfile?
-    @State private var reporting = false
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                AvatarView(profile: profile, size: 96)
-                UserNameLabel(profile: profile, font: Theme.title(24))
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) { ForEach((profile?.badges ?? []).compactMap(BadgeCatalog.info)) { BadgeChip(badge: $0) } }
-            }
-            .frame(maxWidth: .infinity)
-            .padding(24)
-        }
-        .screenBackground()
-        .navigationTitle(profile?.username ?? "")
-        .toolbar {
-            if let profile, profile.id != model.userID {
-                ToolbarItem(placement: .primaryAction) {
-                    ContentMenu(target: .user, id: profile.id, authorId: profile.id, onChange: { model.communityPath = NavigationPath() }, reporting: $reporting)
-                }
-            }
-        }
-        .sheet(isPresented: $reporting) { ReportSheet(target: .user, id: userId) }
-        .task { profile = try? await model.backend.profile(id: userId) }
     }
 }

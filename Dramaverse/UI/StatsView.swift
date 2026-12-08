@@ -120,7 +120,7 @@ struct StatsView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Rating Distribution").font(Theme.title(21)).foregroundStyle(Theme.text)
             Chart(s.ratings) { r in
-                BarMark(x: .value("Rating", String(r.rating)), y: .value("Reviews", r.count))
+                BarMark(x: .value("Stars", String(format: "%g", Double(r.rating) / 2)), y: .value("Dramas", r.count))
                     .foregroundStyle(Theme.gold.gradient)
                     .cornerRadius(4)
             }

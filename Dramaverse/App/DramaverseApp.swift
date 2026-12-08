@@ -43,8 +43,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let showId = response.notification.request.content.userInfo["show_id"] as? Int
         await MainActor.run {
             guard let showId, let model = AppDelegate.model else { return }
-            model.tab = .discover
-            model.discoverPath.append(Route.drama(showId))
+            model.tab = .home
+            model.homePath.append(Route.drama(showId))
         }
     }
 }

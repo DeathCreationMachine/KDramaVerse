@@ -21,6 +21,10 @@ protocol DramaService: Sendable {
     func detail(id: Int) async throws -> DramaDetail
     func season(showId: Int, number: Int) async throws -> SeasonDetail
     func byGenre(_ genreId: Int) async throws -> [Drama]
+    func byNetwork(_ networkId: Int) async throws -> [Drama]
+    func searchPeople(_ query: String) async throws -> [Person]
+    func person(id: Int) async throws -> PersonDetail
+    var networks: [Network] { get }
 }
 
 enum TMDBImage {
@@ -40,6 +44,14 @@ enum TMDBGenres {
         Genre(id: 18, name: "Drama"), Genre(id: 35, name: "Comedy"), Genre(id: 10765, name: "Fantasy"),
         Genre(id: 80, name: "Crime"), Genre(id: 9648, name: "Mystery"), Genre(id: 10759, name: "Action"),
         Genre(id: 10766, name: "Soap"), Genre(id: 10768, name: "Historical"),
+    ]
+}
+
+enum TMDBNetworks {
+    /// TMDB network IDs for major Korean broadcasters and streamers.
+    static let korean: [Network] = [
+        Network(id: 866, name: "tvN"), Network(id: 885, name: "JTBC"), Network(id: 342, name: "KBS2"),
+        Network(id: 97, name: "MBC"), Network(id: 156, name: "SBS"), Network(id: 213, name: "Netflix"), Network(id: 2739, name: "Disney+"),
     ]
 }
 
@@ -107,6 +119,27 @@ struct TMDBClient: DramaService {
         q["with_genres"] = String(genreId)
         let page: PagedResults<Drama> = try await get("discover/tv", q)
         return page.results
+    }
+
+    var networks: [Network] { TMDBNetworks.korean }
+
+    func byNetwork(_ networkId: Int) async throws -> [Drama] {
+        var q = koreanTV
+        q["sort_by"] = "popularity.desc"
+        q["with_networks"] = String(networkId)
+        let page: PagedResults<Drama> = try await get("discover/tv", q)
+        return page.results
+    }
+
+    func searchPeople(_ query: String) async throws -> [Person] {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return [] }
+        let page: PagedResults<Person> = try await get("search/person", ["query": trimmed, "include_adult": "false"])
+        return page.results
+    }
+
+    func person(id: Int) async throws -> PersonDetail {
+        try await get("person/\(id)", ["append_to_response": "tv_credits"])
     }
 
     func search(_ query: String) async throws -> [Drama] {

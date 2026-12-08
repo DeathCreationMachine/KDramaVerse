@@ -6,10 +6,12 @@ struct DramaDetailView: View {
     @State private var detail: DramaDetail?
     @State private var season: SeasonDetail?
     @State private var seasonNumber = 1
-    @State private var reviews: [Review] = []
+    @State private var popular: [LogEntry] = []
+    @State private var friends: [LogEntry] = []
+    @State private var histogram = RatingHistogram.empty
+    @State private var lists: [CustomList] = []
     @State private var threads: [ForumThread] = []
     @State private var error: String?
-    @State private var showReview = false
     @State private var expanded = false
 
     var body: some View {
@@ -20,9 +22,11 @@ struct DramaDetailView: View {
                     actions(d)
                     if let next = d.nextEpisodeToAir { nextEpisode(next) }
                     overview(d)
+                    ratingsSection(d)
                     cast(d)
-                    episodes(d)
                     reviewSection(d)
+                    listsSection(d)
+                    episodes(d)
                     discussionSection(d)
                     TMDBAttribution()
                 }
@@ -38,8 +42,14 @@ struct DramaDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationTitle(detail?.name ?? "")
         .task { await load() }
-        .sheet(isPresented: $showReview) {
-            if let d = detail { ReviewComposer(detail: d) { Task { await loadReviews() } } }
+        .task(id: model.revision) { await loadSocial() }
+        .toolbar {
+            if let d = detail {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { model.openLog(d.snapshot) } label: { Image(systemName: "plus.circle.fill") }
+                        .accessibilityLabel("Log or review").accessibilityIdentifier("logButton")
+                }
+            }
         }
         .accessibilityIdentifier("detailScreen")
     }
@@ -87,46 +97,100 @@ struct DramaDetailView: View {
 
     private func actions(_ d: DramaDetail) -> some View {
         let current = model.status(for: d.id)
-        return VStack(alignment: .leading, spacing: 12) {
+        let rating = model.ratings[d.id]
+        let watched = current == .completed || model.diary.contains { $0.showId == d.id && $0.episodeNumber == nil }
+        return VStack(alignment: .leading, spacing: 14) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) { ForEach(d.genres) { g in Text(g.name).font(.caption.weight(.semibold)).foregroundStyle(Theme.textDim).padding(.horizontal, 10).padding(.vertical, 5).background(Theme.card, in: Capsule()) } }
-            }
-            HStack(spacing: 10) {
-                Menu {
-                    ForEach(WatchStatus.allCases) { s in
-                        Button { model.setStatus(s, d.snapshot) } label: { Label(s.title, systemImage: current == s ? "checkmark" : s.symbol) }
-                    }
-                    if current != nil {
-                        Divider()
-                        Button(role: .destructive) { model.setStatus(nil, d.snapshot) } label: { Label("Remove from My Lists", systemImage: "trash") }
-                    }
-                } label: {
-                    Label(current?.title ?? "Add to List", systemImage: current?.symbol ?? "plus")
-                        .font(.headline).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity).padding(.vertical, 12)
-                        .background(current == nil ? AnyShapeStyle(Theme.roseGradient) : AnyShapeStyle(Theme.elevated), in: Capsule())
-                }
-                .accessibilityIdentifier("statusMenu")
-
-                Button { if model.requireSignIn() { showReview = true } } label: {
-                    Label(model.myReview(showId: d.id).map { "\($0.rating)/10" } ?? "Rate", systemImage: "star.fill")
-                        .font(.headline).foregroundStyle(Theme.gold)
-                        .padding(.vertical, 12).padding(.horizontal, 18)
-                        .background(Theme.elevated, in: Capsule())
-                }
-                Menu {
-                    if model.lists.isEmpty { Text("Create a list in My Lists first") }
-                    ForEach(model.lists) { list in
-                        Button("\(list.emoji ?? "📁") \(list.name)") {
-                            model.run { try await model.backend.addToList(id: list.id, snapshot: d.snapshot); model.lists = try await model.backend.customLists() }
+                HStack(spacing: 8) {
+                    ForEach(d.genres) { g in
+                        NavigationLink(value: Route.genre(g.id, g.name)) {
+                            Text(g.name).font(.caption.weight(.semibold)).foregroundStyle(Theme.textDim).padding(.horizontal, 10).padding(.vertical, 5).background(Theme.card, in: Capsule())
                         }
+                        .buttonStyle(.plain)
                     }
-                } label: {
-                    Image(systemName: "text.badge.plus").font(.headline).foregroundStyle(Theme.text)
-                        .frame(width: 46, height: 46).background(Theme.elevated, in: Circle())
+                    ForEach(d.networks ?? []) { n in
+                        NavigationLink(value: Route.network(n.id, n.name)) {
+                            Label(n.name, systemImage: "tv").font(.caption.weight(.semibold)).foregroundStyle(Theme.roseSoft).padding(.horizontal, 10).padding(.vertical, 5).background(Theme.card, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                .accessibilityLabel("Add to custom list")
             }
+            VStack(spacing: 14) {
+                HStack(spacing: 0) {
+                    actionButton(watched ? "eye.fill" : "eye", watched ? "Watched" : "Watch", watched ? Theme.lavender : Theme.textDim, id: "watchedButton") {
+                        model.setStatus(watched ? nil : .completed, d.snapshot)
+                    }
+                    actionButton(rating?.liked == true ? "heart.fill" : "heart", "Like", rating?.liked == true ? Theme.rose : Theme.textDim, id: "likeDrama") {
+                        model.setRating(d.snapshot, rating: rating?.rating, liked: !(rating?.liked ?? false))
+                    }
+                    actionButton(current == .planToWatch ? "bookmark.fill" : "bookmark", "Watchlist", current == .planToWatch ? Theme.gold : Theme.textDim, id: "watchlistButton") {
+                        model.setStatus(current == .planToWatch ? nil : .planToWatch, d.snapshot)
+                    }
+                }
+                Divider().overlay(Theme.stroke)
+                VStack(spacing: 6) {
+                    Text(rating?.rating == nil ? "Rate" : "Rated").font(.caption.weight(.semibold)).foregroundStyle(Theme.textDim)
+                    StarPicker(rating10: Binding(get: { model.ratings[d.id]?.rating },
+                                                 set: { model.setRating(d.snapshot, rating: $0, liked: model.ratings[d.id]?.liked ?? false) }),
+                               starSize: 30)
+                }
+                Divider().overlay(Theme.stroke)
+                HStack(spacing: 10) {
+                    Button { model.openLog(d.snapshot) } label: {
+                        Label("Review or log", systemImage: "square.and.pencil").font(.subheadline.weight(.bold))
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityIdentifier("reviewOrLog")
+                    Menu {
+                        ForEach(WatchStatus.allCases) { s in
+                            Button { model.setStatus(s, d.snapshot) } label: { Label(s.title, systemImage: current == s ? "checkmark" : s.symbol) }
+                        }
+                        if current != nil {
+                            Divider()
+                            Button(role: .destructive) { model.setStatus(nil, d.snapshot) } label: { Label("Clear status", systemImage: "trash") }
+                        }
+                    } label: {
+                        Image(systemName: current?.symbol ?? "play.tv").font(.headline).foregroundStyle(Theme.text)
+                            .frame(width: 46, height: 46).background(Theme.elevated, in: Circle())
+                    }
+                    .accessibilityLabel(current.map { "Status: \($0.title)" } ?? "Track status")
+                    .accessibilityIdentifier("statusMenu")
+                    Menu {
+                        Button { model.newList(with: d.snapshot) } label: { Label("New list…", systemImage: "plus") }
+                        ForEach(model.lists) { list in
+                            Button("\(list.emoji ?? "📁") \(list.name)") {
+                                model.run { try await model.backend.addToList(id: list.id, snapshot: d.snapshot); await model.reloadLists(); model.revision += 1 }
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "text.badge.plus").font(.headline).foregroundStyle(Theme.text)
+                            .frame(width: 46, height: 46).background(Theme.elevated, in: Circle())
+                    }
+                    .accessibilityLabel("Add to list")
+                }
+            }
+            .padding(14).card()
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private func actionButton(_ symbol: String, _ title: String, _ color: Color, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 26)).foregroundStyle(color)
+                Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.textDim)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+
+    private func ratingsSection(_ d: DramaDetail) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "Ratings")
+            RatingHistogramView(histogram: histogram)
         }
         .padding(.horizontal, 16)
     }
@@ -167,6 +231,7 @@ struct DramaDetailView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(cast.prefix(15)) { c in
+                            NavigationLink(value: Route.person(c.id)) {
                             VStack(spacing: 6) {
                                 Group {
                                     if let url = TMDBImage.url(c.profilePath, size: "w185") {
@@ -180,6 +245,8 @@ struct DramaDetailView: View {
                                 if let ch = c.character { Text(ch).font(.caption2).foregroundStyle(Theme.textDim).lineLimit(1) }
                             }
                             .frame(width: 84)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                     .padding(.horizontal, 16)
@@ -236,6 +303,13 @@ struct DramaDetailView: View {
                 Text(airText(e)).font(.caption).foregroundStyle(e.hasAired ? Theme.textDim : Theme.gold)
             }
             Spacer()
+            if e.hasAired {
+                Button { model.openLog(d.snapshot, season: e.seasonNumber, episode: e.episodeNumber) } label: {
+                    Image(systemName: "square.and.pencil").font(.body).foregroundStyle(Theme.textDim)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Log episode \(e.episodeNumber)")
+            }
             Button { model.toggleWatched([e], snapshot: d.snapshot, watched: !watched) } label: {
                 Image(systemName: watched ? "checkmark.circle.fill" : "circle")
                     .font(.title2).foregroundStyle(watched ? Theme.rose : Theme.textDim)
@@ -255,24 +329,48 @@ struct DramaDetailView: View {
 
     private func reviewSection(_ d: DramaDetail) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Reviews", action: model.myReview(showId: d.id) == nil ? "Write one" : "Edit yours") {
-                if model.requireSignIn() { showReview = true }
+            if !friends.isEmpty {
+                SectionHeader(title: "Friends")
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        ForEach(friends.prefix(12)) { e in
+                            NavigationLink(value: Route.review(e.id)) {
+                                VStack(spacing: 4) {
+                                    AvatarView(profile: e.author, size: 40)
+                                    StarsView(rating10: e.rating, size: 9)
+                                    if e.liked { Image(systemName: "heart.fill").font(.system(size: 9)).foregroundStyle(Theme.rose) }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
-            if reviews.isEmpty {
-                Text("No reviews yet. Be the first!").font(.subheadline).foregroundStyle(Theme.textDim)
-            } else {
-                let avg = Double(reviews.reduce(0) { $0 + $1.rating }) / Double(reviews.count)
-                RatingBadge(value: avg, label: "KDramaVerse · \(reviews.count) review\(reviews.count == 1 ? "" : "s")")
-                ForEach(reviews.prefix(5)) { r in ReviewCard(review: r) { Task { await loadReviews() } } }
+            SectionHeader(title: "Popular reviews", action: popular.isEmpty ? nil : "All") {
+                model.push(.showReviews(showId: d.id, showName: d.name))
             }
+            if popular.isEmpty {
+                Text("No reviews yet. Log it and write the first one.").font(.subheadline).foregroundStyle(Theme.textDim)
+            }
+            ForEach(popular.prefix(3)) { ReviewCard(entry: $0, showPoster: false) }
         }
         .padding(.horizontal, 16)
+    }
+
+    @ViewBuilder private func listsSection(_ d: DramaDetail) -> some View {
+        if !lists.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: "Popular lists")
+                ForEach(lists.prefix(3)) { ListCard(list: $0) }
+            }
+            .padding(.horizontal, 16)
+        }
     }
 
     private func discussionSection(_ d: DramaDetail) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Discussion", action: "See all") {
-                appendRoute(.showThreads(showId: d.id, showName: d.name))
+                model.push(.showThreads(showId: d.id, showName: d.name))
             }
             if threads.isEmpty {
                 Text("No threads yet. Start the conversation in Community.").font(.subheadline).foregroundStyle(Theme.textDim)
@@ -282,15 +380,6 @@ struct DramaDetailView: View {
             }
         }
         .padding(.horizontal, 16)
-    }
-
-    private func appendRoute(_ r: Route) {
-        switch model.tab {
-        case .discover: model.discoverPath.append(r)
-        case .library: model.libraryPath.append(r)
-        case .community: model.communityPath.append(r)
-        case .profile: model.profilePath.append(r)
-        }
     }
 
     // MARK: Loading
@@ -303,119 +392,19 @@ struct DramaDetailView: View {
         } catch {
             self.error = error.localizedDescription
         }
-        await loadReviews()
         threads = (try? await model.backend.threads(boardId: nil, showId: showId)) ?? []
     }
 
-    private func loadReviews() async {
-        reviews = (try? await model.backend.reviews(showId: showId)) ?? []
-        if model.signedIn { model.myReviews = (try? await model.backend.myReviews()) ?? model.myReviews }
-    }
-}
-
-struct ReviewCard: View {
-    @Environment(AppModel.self) private var model
-    let review: Review
-    var onChange: () -> Void = {}
-    @State private var revealSpoilers = false
-    @State private var reporting = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                AvatarView(profile: review.author, size: 32)
-                VStack(alignment: .leading, spacing: 1) {
-                    UserNameLabel(profile: review.author)
-                    Text(review.createdAt.relative).font(.caption2).foregroundStyle(Theme.textDim)
-                }
-                Spacer()
-                Text("\(review.rating)/10").font(.headline.monospacedDigit()).foregroundStyle(Theme.gold)
-                ContentMenu(target: .review, id: review.id, authorId: review.userId, onChange: onChange, reporting: $reporting)
-            }
-            if !review.body.isEmpty {
-                if review.containsSpoilers && !revealSpoilers {
-                    Button { revealSpoilers = true } label: {
-                        Label("Contains spoilers · tap to reveal", systemImage: "eye.slash").font(.subheadline).foregroundStyle(Theme.roseSoft)
-                    }
-                } else {
-                    Text(review.body).font(.subheadline).foregroundStyle(Theme.text.opacity(0.92))
-                }
-            }
-        }
-        .padding(14).card()
-        .sheet(isPresented: $reporting) { ReportSheet(target: .review, id: review.id) }
-    }
-}
-
-struct ReviewComposer: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let detail: DramaDetail
-    var onSaved: () -> Void
-    @State private var rating = 8
-    @State private var text = ""
-    @State private var spoilers = false
-    @State private var error: String?
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Your rating") {
-                    VStack(spacing: 12) {
-                        Text("\(rating)").font(.system(size: 54, weight: .bold, design: .serif)).foregroundStyle(Theme.gold)
-                        HStack(spacing: 4) {
-                            ForEach(1...10, id: \.self) { i in
-                                Image(systemName: i <= rating ? "star.fill" : "star")
-                                    .foregroundStyle(i <= rating ? Theme.gold : Theme.textDim)
-                                    .font(.title3)
-                                    .onTapGesture { rating = i }
-                                    .accessibilityLabel("\(i) of 10")
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .listRowBackground(Theme.card)
-                Section("Review (optional)") {
-                    TextField("What did you think?", text: $text, axis: .vertical).lineLimit(4...10)
-                    Toggle("Contains spoilers", isOn: $spoilers)
-                }
-                .listRowBackground(Theme.card)
-                if let error { Section { ErrorBanner(message: error) }.listRowBackground(Color.clear) }
-                if model.myReview(showId: detail.id) != nil {
-                    Section {
-                        Button("Delete my review", role: .destructive) {
-                            Task {
-                                try? await model.backend.deleteReview(showId: detail.id)
-                                model.myReviews = (try? await model.backend.myReviews()) ?? []
-                                onSaved(); dismiss()
-                            }
-                        }
-                    }
-                    .listRowBackground(Theme.card)
-                }
-            }
-            .screenBackground()
-            .navigationTitle(detail.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            do {
-                                try await model.backend.saveReview(showId: detail.id, showName: detail.name, rating: rating, body: text, spoilers: spoilers)
-                                model.myReviews = (try? await model.backend.myReviews()) ?? []
-                                onSaved(); dismiss()
-                            } catch { self.error = error.localizedDescription }
-                        }
-                    }
-                    .bold()
-                }
-            }
-            .onAppear {
-                if let r = model.myReview(showId: detail.id) { rating = r.rating; text = r.body; spoilers = r.containsSpoilers }
-            }
+    private func loadSocial() async {
+        async let h = try? model.backend.histogram(showId: showId)
+        async let p = try? model.backend.popularReviews(showId: showId)
+        async let l = try? model.backend.popularLists(showId: showId)
+        histogram = await h ?? .empty
+        popular = await p ?? []
+        lists = await l ?? []
+        if model.signedIn {
+            friends = (try? await model.backend.friendsReviews(showId: showId)) ?? []
+            await model.refreshRating(showId)
         }
     }
 }

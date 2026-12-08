@@ -141,18 +141,30 @@ enum StatsEngine {
         }
 
         func count(_ s: WatchStatus) -> Int { library.filter { $0.status == s }.count }
+        let reviewCount: Int = logs.filter(\.hasReview).count
+        let yearMinutes: Int = thisYear.reduce(0) { $0 + $1.runtimeMinutes }
+        let yearDramas: Int = Set(yLogs.map(\.showId)).count
+        let yearReviews: Int = yLogs.filter(\.hasReview).count
+        let yearLikes: Int = yLogs.filter(\.liked).count
+        let yearRewatches: Int = yLogs.filter(\.rewatch).count
+        var yearAverage: Double? = nil
+        if !yRated.isEmpty { yearAverage = Double(yRated.reduce(0, +)) / Double(yRated.count) / 2 }
+        let tagList: [TagCount] = tagCounts.map { TagCount(tag: $0.key, count: $0.value) }
+        let topTags: [TagCount] = Array(tagList.sorted { $0.count == $1.count ? $0.tag < $1.tag : $0.count > $1.count }.prefix(6))
+        let rated: [RatedShow] = Array(bestByShow.values)
+        let highest: [RatedShow] = Array(rated.sorted { $0.rating == $1.rating ? $0.name < $1.name : $0.rating > $1.rating }.prefix(5))
         return WatchStats(
             episodesWatched: progress.count, minutesWatched: minutes,
             completed: count(.completed), watching: count(.watching), planned: count(.planToWatch), dropped: count(.dropped),
-            reviews: logs.filter(\.hasReview).count, averageRating: avg, genres: genres, ratings: buckets,
+            reviews: reviewCount, averageRating: avg, genres: genres, ratings: buckets,
             year: year, months: months, yearEpisodes: thisYear.count,
-            yearMinutes: thisYear.reduce(0) { $0 + $1.runtimeMinutes }, topShowThisYear: topShow,
-            yearLogs: yLogs.count, yearDramas: Set(yLogs.map(\.showId)).count, yearReviews: yLogs.filter(\.hasReview).count,
-            yearLikes: yLogs.filter(\.liked).count, yearRewatches: yLogs.filter(\.rewatch).count,
-            yearAverage: yRated.isEmpty ? nil : Double(yRated.reduce(0, +)) / Double(yRated.count) / 2,
-            topTags: tagCounts.map { TagCount(tag: $0.key, count: $0.value) }.sorted { $0.count == $1.count ? $0.tag < $1.tag : $0.count > $1.count }.prefix(6).map { $0 },
+            yearMinutes: yearMinutes, topShowThisYear: topShow,
+            yearLogs: yLogs.count, yearDramas: yearDramas, yearReviews: yearReviews,
+            yearLikes: yearLikes, yearRewatches: yearRewatches,
+            yearAverage: yearAverage,
+            topTags: topTags,
             weekdays: weekdays,
-            highestRated: bestByShow.values.sorted { $0.rating == $1.rating ? $0.name < $1.name : $0.rating > $1.rating }.prefix(5).map { $0 },
+            highestRated: highest,
             longestStreak: best, diaryMonths: diaryMonths)
     }
 

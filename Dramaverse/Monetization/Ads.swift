@@ -110,7 +110,8 @@ struct BannerSlot: View {
                 }
                 .foregroundStyle(Theme.textDim)
                 .frame(width: 320, height: 50)
-                .background(Theme.card.opacity(0.7), in: RoundedRectangle(cornerRadius: 8))
+                .background(Theme.plumDeep, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.stroke))
                 .accessibilityIdentifier("adPlaceholder")
             }
         }

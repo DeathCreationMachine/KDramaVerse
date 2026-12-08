@@ -25,3 +25,5 @@ screenshots-out/
 Config/Secrets.xcconfig
 supabase/.temp/
 supabase/.env
+screens/
+screens-contact.png

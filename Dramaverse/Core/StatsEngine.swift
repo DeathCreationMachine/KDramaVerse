@@ -11,7 +11,7 @@ struct MonthBucket: Sendable, Hashable, Identifiable {
     var episodes: Int
     var minutes: Int
     var id: Int { month }
-    var label: String { Calendar(identifier: .gregorian).shortMonthSymbols[month - 1] }
+    var label: String { ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1] }
 }
 
 struct RatingBucket: Sendable, Hashable, Identifiable {

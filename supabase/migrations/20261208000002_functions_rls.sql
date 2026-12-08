@@ -36,14 +36,10 @@ create trigger guard_profile before update on public.profiles
 
 create or replace function public.reject_profanity() returns trigger
 language plpgsql as $$
-declare txt text;
+declare r jsonb := to_jsonb(new); txt text;
 begin
-  txt := case tg_table_name
-    when 'threads' then new.title || ' ' || new.body
-    when 'posts' then new.body
-    when 'reviews' then new.body
-    when 'custom_lists' then new.name
-    else '' end;
+  -- jsonb access because each table has different columns
+  txt := concat_ws(' ', r->>'title', r->>'body', r->>'name');
   if public.contains_profanity(txt) then raise exception 'profanity' using errcode = 'P0001'; end if;
   return new;
 end $$;
@@ -113,10 +109,10 @@ begin
   select count(*) into n_eps from public.episode_progress where user_id = uid;
   select count(*) into n_done from public.library_items where user_id = uid and status = 'completed';
   select is_plus into plus from public.profiles where id = uid;
-  if n_reviews >= 1 then b := b || 'first_review'; end if;
-  if n_reviews >= 10 then b := b || 'critic'; end if;
-  if n_eps >= 100 then b := b || 'marathoner'; end if;
-  if n_done >= 10 then b := b || 'completionist'; end if;
+  if n_reviews >= 1 then b := array_append(b, 'first_review'); end if;
+  if n_reviews >= 10 then b := array_append(b, 'critic'); end if;
+  if n_eps >= 100 then b := array_append(b, 'marathoner'); end if;
+  if n_done >= 10 then b := array_append(b, 'completionist'); end if;
   if plus then b := b || array['plus_member','golden_hanbok','moonlit_heart']; end if;
   update public.profiles set badges = b where id = uid and badges is distinct from b;
 end $$;

@@ -19,11 +19,17 @@ struct PosterView: View {
                 GeneratedPoster(showId: showId, title: title, subtitle: subtitle)
             }
         }
-        .frame(width: width)
-        .aspectRatio(2 / 3, contentMode: .fit)
+        .modifier(PosterSizing(width: width))
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.stroke))
         .accessibilityLabel(title)
+    }
+}
+
+private struct PosterSizing: ViewModifier {
+    let width: CGFloat?
+    func body(content: Content) -> some View {
+        if let width { content.frame(width: width, height: width * 1.5) } else { content.aspectRatio(2 / 3, contentMode: .fit) }
     }
 }
 

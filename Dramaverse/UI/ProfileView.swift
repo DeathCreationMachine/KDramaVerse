@@ -96,11 +96,12 @@ struct ProfileView: View {
             SectionHeader(title: "Badges")
             let earned = model.allBadges
             if earned.isEmpty { Text("Write a review or finish a drama to earn your first badge.").font(.subheadline).foregroundStyle(Theme.textDim) }
-            FlowLayout(spacing: 8) { ForEach(earned) { BadgeChip(badge: $0) } }
             let locked = BadgeCatalog.all.filter { b in !earned.contains(b) }
-            if !locked.isEmpty {
-                FlowLayout(spacing: 8) {
-                    ForEach(locked) { b in BadgeChip(badge: b).opacity(0.35).overlay(alignment: .topTrailing) { Image(systemName: "lock.fill").font(.system(size: 9)).foregroundStyle(Theme.textDim) } }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 8) {
+                ForEach(earned) { BadgeChip(badge: $0) }
+                ForEach(locked) { b in
+                    BadgeChip(badge: b).opacity(0.35)
+                        .overlay(alignment: .topTrailing) { Image(systemName: "lock.fill").font(.system(size: 9)).foregroundStyle(Theme.textDim) }
                 }
             }
         }
@@ -172,8 +173,9 @@ struct EditProfileView: View {
                 VStack(spacing: 12) {
                     AvatarView(profile: preview, size: 96)
                     HStack(spacing: 12) {
+                        let pickerTitle = uploading ? "Uploading…" : "Change Photo"
                         PhotosPicker(selection: $photo, matching: .images) {
-                            Label(uploading ? "Uploading…" : "Change Photo", systemImage: "photo.on.rectangle")
+                            Label(pickerTitle, systemImage: "photo.on.rectangle")
                         }
                         .disabled(uploading)
                         if model.profile?.avatarURL != nil {
@@ -314,7 +316,7 @@ struct PublicProfileView: View {
             VStack(spacing: 14) {
                 AvatarView(profile: profile, size: 96)
                 UserNameLabel(profile: profile, font: Theme.title(24))
-                FlowLayout(spacing: 8) { ForEach((profile?.badges ?? []).compactMap(BadgeCatalog.info)) { BadgeChip(badge: $0) } }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) { ForEach((profile?.badges ?? []).compactMap(BadgeCatalog.info)) { BadgeChip(badge: $0) } }
             }
             .frame(maxWidth: .infinity)
             .padding(24)

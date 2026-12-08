@@ -40,7 +40,7 @@ struct HomeDramas: View {
                 if let items = sections[.airing], !items.isEmpty { DramaShelf(title: "New episodes airing", items: items, badge: "NEW EP") }
                 BrowseChips()
                 if let items = sections[.topRated], !items.isEmpty { DramaShelf(title: "Highest rated", items: items) }
-                TMDBAttribution()
+                TVmazeAttribution()
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 12)
@@ -74,7 +74,7 @@ struct HomeDramas: View {
                 group.addTask { [catalog = model.catalog] in (s, try? await catalog.section(s)) }
             }
             for await (s, items) in group {
-                if let items { sections[s] = items } else { loadError = "Couldn't reach TMDB. Pull to retry." }
+                if let items { sections[s] = items } else { loadError = "Couldn't reach the show database. Pull to retry." }
             }
         }
         if model.signedIn { friends = (try? await model.backend.trendingWithFriends()) ?? [] }
@@ -122,7 +122,7 @@ struct BrowseChips: View {
             Text("Genre").eyebrow()
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(TMDBGenres.browsable) { g in
+                    ForEach(GenreCatalog.browsable) { g in
                         NavigationLink(value: Route.genre(g.id, g.name)) { Text(g.name) }.buttonStyle(ChipStyle(selected: false))
                     }
                 }

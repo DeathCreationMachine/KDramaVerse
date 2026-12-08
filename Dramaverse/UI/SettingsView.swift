@@ -40,10 +40,13 @@ struct SettingsView: View {
                 NavigationLink("Terms of Use (EULA)", value: Route.legal(.terms))
                 Link("Contact Support", destination: URL(string: "mailto:\(AppConfig.supportEmail)")!)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Data provided by TMDB").font(.subheadline.weight(.semibold))
-                    Text("This product uses the TMDB API but is not endorsed or certified by TMDB. KDramaVerse only stores show information (titles, air dates, your lists and ratings). It does not host or stream any video.")
+                    Text("Data from TVmaze").font(.subheadline.weight(.semibold))
+                    Text("Show information and images come from TVmaze.com and are licensed CC BY-SA 4.0. KDramaVerse only stores show information (titles, air dates, your lists and ratings). It does not host or stream any video.")
                         .font(.caption).foregroundStyle(Theme.textDim)
-                    Link("themoviedb.org", destination: AppConfig.tmdbURL).font(.caption.weight(.semibold))
+                    HStack(spacing: 16) {
+                        Link("tvmaze.com", destination: AppConfig.tvmazeURL).font(.caption.weight(.semibold))
+                        Link("CC BY-SA 4.0", destination: AppConfig.tvmazeLicenseURL).font(.caption.weight(.semibold))
+                    }
                 }
                 .padding(.vertical, 4)
                 Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")")

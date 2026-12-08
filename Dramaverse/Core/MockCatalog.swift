@@ -1,6 +1,6 @@
 import Foundation
 
-/// Offline demo catalog used when no TMDB key is configured (and for UI tests / screenshots).
+/// Offline demo catalog used in demo mode (UI tests / screenshots).
 /// All titles, people and synopses are original placeholders, not real shows.
 struct MockDramaService: DramaService {
     var isLive: Bool { false }
@@ -80,7 +80,7 @@ struct MockDramaService: DramaService {
             id: s.id, name: s.name, originalName: s.original, overview: s.overview, posterPath: nil, backdropPath: nil,
             firstAirDate: drama(s).firstAirDate, lastAirDate: eps.last(where: \.hasAired)?.airDate, status: s.status,
             numberOfEpisodes: s.episodes, numberOfSeasons: 1, episodeRunTime: [s.runtime],
-            genres: s.genres.map { Genre(id: $0, name: TMDBGenres.tv[$0] ?? "Drama") },
+            genres: s.genres.map { Genre(id: $0, name: GenreCatalog.tv[$0] ?? "Drama") },
             networks: [mockNetworks[s.id % 3]],
             seasons: [SeasonSummary(id: s.id * 10, name: "Season 1", seasonNumber: 1, episodeCount: s.episodes, airDate: eps.first?.airDate, posterPath: nil)],
             nextEpisodeToAir: eps.first(where: { !$0.hasAired }), lastEpisodeToAir: eps.last(where: \.hasAired),
@@ -103,7 +103,7 @@ struct MockDramaService: DramaService {
 
     func person(id: Int) async throws -> PersonDetail {
         let idx = id - 800_000
-        guard Self.castNames.indices.contains(idx) else { throw TMDBError.http(404) }
+        guard Self.castNames.indices.contains(idx) else { throw CatalogError.http(404) }
         let credits = Self.seeds.compactMap { s -> PersonCredit? in
             guard let c = Self.detail(s).credits?.cast.first(where: { $0.id == id }) else { return nil }
             return PersonCredit(id: s.id, name: s.name, character: c.character, posterPath: nil, firstAirDate: Self.drama(s).firstAirDate,
@@ -134,12 +134,12 @@ struct MockDramaService: DramaService {
     }
 
     func detail(id: Int) async throws -> DramaDetail {
-        guard let s = Self.seeds.first(where: { $0.id == id }) else { throw TMDBError.http(404) }
+        guard let s = Self.seeds.first(where: { $0.id == id }) else { throw CatalogError.http(404) }
         return Self.detail(s)
     }
 
     func season(showId: Int, number: Int) async throws -> SeasonDetail {
-        guard let s = Self.seeds.first(where: { $0.id == showId }) else { throw TMDBError.http(404) }
+        guard let s = Self.seeds.first(where: { $0.id == showId }) else { throw CatalogError.http(404) }
         return SeasonDetail(id: s.id * 10, name: "Season 1", seasonNumber: 1, episodes: Self.episodes(s))
     }
 }

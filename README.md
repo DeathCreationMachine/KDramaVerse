@@ -3,10 +3,10 @@
 Native iOS K-drama tracker (SwiftUI, Swift 6, iOS 18+, iPhone-only). Working repo name: Dramaverse; app name: **KDramaVerse**.
 Bundle ID `com.khalidsaif.dramaverse` (not registered yet).
 
-**Metadata only:** show info comes from TMDB; the app never hosts, streams or links to video.
+**Metadata only:** show info comes from TVmaze (no API key; CC BY-SA, attribution shown in the app); the app never hosts, streams or links to video.
 
 ## Features
-- Searchable Korean-language TV catalog (TMDB `with_original_language=ko`): trending, airing this week, top rated, genres, details, cast, seasons and episodes with air dates.
+- Searchable Korean-language TV catalog (TVmaze: a bundled seed of popular Korean dramas for trending / top rated / genre / network, plus the live KR and web schedules for airing this week): genres, details, cast, seasons and episodes with air dates.
 - Accounts (Supabase Auth: Sign in with Apple + email), in-app account deletion.
 - Lists: Watching, Plan to Watch, Completed, Dropped plus custom lists; per-episode progress.
 - Ratings (1–10) and reviews with spoiler flag.
@@ -16,14 +16,14 @@ Bundle ID `com.khalidsaif.dramaverse` (not registered yet).
 - **KDramaVerse Plus** auto-renewable subscription (`com.khalidsaif.dramaverse.plus.monthly` $2.99, `.plus.yearly` $19.99): no ads, extended stats (Swift Charts), badges, colors, GIF avatars.
 - Unity Ads 4.22.0 banner (UADSBannerAd API), ATT before init, never started for Plus.
 
-## Keys (all optional; each missing one falls back to demo mode)
+## Keys (all optional)
 `Config/App.xcconfig` includes git-ignored `Config/Secrets.xcconfig` (see `Config/Secrets.example.xcconfig`):
-`TMDB_API_KEY`, `SUPABASE_HOST` (bare host), `SUPABASE_ANON_KEY`, `UNITY_GAME_ID`.
-Without them: sample catalog with a "Demo catalog" notice, on-device demo backend, ad placeholder (Debug only).
+`SUPABASE_HOST` (bare host), `SUPABASE_ANON_KEY`, `UNITY_GAME_ID`.
+Without them: the catalog still loads live from TVmaze (no key needed); accounts fall back to the on-device demo backend and ads to a placeholder (Debug only). Demo launches (`-demo`) use the fictional sample catalog.
 
 ## Build / CI
 `xcodegen generate`. CI (macOS) runs on manual dispatch or commits containing `[ci]`: build, unit + UI tests (screenshots), Release launch smoke test.
-`swift test` on Linux type-checks and tests `Dramaverse/Core` (models, TMDB, Supabase backend, filters, stats).
+`swift test` on Linux type-checks and tests `Dramaverse/Core` (models, TVmaze mapping, Supabase backend, filters, stats).
 TestFlight: manual `testflight.yml` (needs ASC + signing secrets and an App Store profile named `dramaverse AppStore CI`).
 
 ## Backend

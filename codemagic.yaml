@@ -1,7 +1,7 @@
 # Codemagic: manual TestFlight upload (no automatic triggers). Start via API/UI: workflow `testflight`.
 # Needs variable groups: apple_common (team: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (base64 PEM), APPLE_TEAM_ID,
-# DIST_P12_B64, DIST_P12_PASSWORD) and kdv_signing (app: PROFILES_TGZ_B64). Optional app vars: TMDB_API_KEY,
-# SUPABASE_HOST, SUPABASE_ANON_KEY, UNITY_GAME_ID (missing ones fall back to demo mode).
+# DIST_P12_B64, DIST_P12_PASSWORD), kdv_signing (app: PROFILES_TGZ_B64) and kdv_config (app: SUPABASE_HOST,
+# SUPABASE_ANON_KEY). Optional app var: UNITY_GAME_ID (missing keys fall back to demo mode).
 workflows:
   testflight:
     name: TestFlight
@@ -12,14 +12,14 @@ workflows:
       groups:
         - apple_common
         - kdv_signing
+        - kdv_config
       vars:
-        BUILD_NUMBER: "1"
+        BUILD_NUMBER: "2"
         MARKETING_VERSION: "1.0"
     scripts:
       - name: Write Secrets.xcconfig
         script: |
           {
-            echo "TMDB_API_KEY = ${TMDB_API_KEY:-}"
             echo "SUPABASE_HOST = ${SUPABASE_HOST:-}"
             echo "SUPABASE_ANON_KEY = ${SUPABASE_ANON_KEY:-}"
             echo "UNITY_GAME_ID = ${UNITY_GAME_ID:-}"

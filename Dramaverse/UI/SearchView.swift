@@ -102,7 +102,7 @@ struct PersonPhoto: View {
     var size: CGFloat = 70
     var body: some View {
         Group {
-            if let url = TMDBImage.url(path, size: "w185") {
+            if let url = ShowImage.url(path) {
                 AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Theme.elevated }
             } else {
                 ZStack { Theme.elevated; Text(String(name.prefix(1))).font(Theme.title(size * 0.36)).foregroundStyle(Theme.roseSoft) }
@@ -148,7 +148,7 @@ struct PersonView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    TMDBAttribution()
+                    TVmazeAttribution()
                 }
                 .padding(16)
             } else if let error {

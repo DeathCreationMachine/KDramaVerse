@@ -56,7 +56,7 @@ final class DramaverseUITests: XCTestCase {
         let app = launch("discover")
         let hero = element(app, "heroCard")
         XCTAssertTrue(hero.waitForExistence(timeout: 20))
-        XCTAssertTrue(element(app, "tmdbPlaceholder").exists, "demo catalog notice should show without a TMDB key")
+        XCTAssertTrue(element(app, "demoCatalogNotice").exists, "demo catalog notice should show in demo mode")
         hero.tap()
         XCTAssertTrue(element(app, "detailScreen").waitForExistence(timeout: 10))
         XCTAssertTrue(element(app, "statusMenu").waitForExistence(timeout: 10))

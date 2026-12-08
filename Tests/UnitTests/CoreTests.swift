@@ -21,28 +21,114 @@ final class CoreTests: XCTestCase {
 
     func testConfigTreatsPlaceholdersAsMissing() {
         XCTAssertNil(AppConfig.clean(""))
-        XCTAssertNil(AppConfig.clean("$(TMDB_API_KEY)"))
+        XCTAssertNil(AppConfig.clean("$(SUPABASE_HOST)"))
         XCTAssertNil(AppConfig.clean("YOUR_KEY_HERE"))
         XCTAssertEqual(AppConfig.clean(" abc "), "abc")
         XCTAssertEqual(AppConfig.supabaseURL(from: "xyz.supabase.co")?.absoluteString, "https://xyz.supabase.co")
-        let empty = AppConfig(tmdbAPIKey: nil, supabaseURL: nil, supabaseAnonKey: nil, unityGameID: nil)
-        XCTAssertFalse(empty.hasTMDB || empty.hasSupabase || empty.hasAds)
+        let empty = AppConfig(supabaseURL: nil, supabaseAnonKey: nil, unityGameID: nil)
+        XCTAssertTrue(empty.hasLiveCatalog)
+        XCTAssertFalse(empty.hasSupabase || empty.hasAds)
     }
 
-    func testTMDBDecoding() throws {
-        let json = """
-        {"id":1,"name":"X","original_name":"엑스","overview":"o","poster_path":"/p.jpg","first_air_date":"2024-03-01",
-         "number_of_episodes":16,"episode_run_time":[0,62],"genres":[{"id":18,"name":"Drama"}],
-         "seasons":[{"id":5,"name":"Specials","season_number":0},{"id":6,"name":"Season 1","season_number":1,"episode_count":16}],
-         "credits":{"cast":[{"id":9,"name":"A","character":"B","profile_path":null}]}}
+    func testTVmazeMapping() throws {
+        let showJSON = """
+        {"id":42756,"name":"Crash Landing on You","type":"Scripted","language":"Korean","genres":["Drama","Comedy","Romance"],
+         "status":"Ended","runtime":100,"averageRuntime":101,"premiered":"2019-12-14","ended":"2020-02-16",
+         "rating":{"average":8.0},"weight":90,"network":{"id":280,"name":"tvN","country":{"name":"Korea, Republic of","code":"KR"}},
+         "webChannel":null,"image":{"medium":"https://static.tvmaze.com/m.jpg","original":"https://static.tvmaze.com/o.jpg"},
+         "summary":"<p><b>Crash Landing</b> follows a heiress &amp; an officer.</p>",
+         "_embedded":{
+           "cast":[{"person":{"id":82381,"name":"Hyun Bin","image":{"medium":"https://static.tvmaze.com/h.jpg"}},"character":{"id":1,"name":"Ri Jung Hyuk"}},
+                   {"person":{"id":82381,"name":"Hyun Bin"},"character":{"name":"Dup"}}],
+           "seasons":[{"id":97764,"number":1,"name":"","episodeOrder":16,"premiereDate":"2019-12-14","image":{"medium":"https://static.tvmaze.com/s.jpg"}}],
+           "akas":[{"name":"Love's Emergency Landing","country":null},{"name":"사랑의 불시착","country":{"code":"KR"}}],
+           "images":[{"type":"background","main":false,"resolutions":{"original":{"url":"https://static.tvmaze.com/bg.jpg"}}}]}}
         """
-        let d = try TMDBClient.makeDecoder().decode(DramaDetail.self, from: Data(json.utf8))
-        XCTAssertEqual(d.originalName, "엑스")
-        XCTAssertEqual(d.runtimeMinutes, 62)
+        let episodesJSON = """
+        [{"id":1,"name":"Episode 1","season":1,"number":1,"type":"regular","airdate":"2019-12-14","airstamp":"2019-12-14T12:00:00+00:00","runtime":100,"summary":"<p>Hi</p>"},
+         {"id":2,"name":"Episode 2","season":1,"number":2,"type":"regular","airdate":"2019-12-15","airstamp":"2019-12-15T12:00:00+00:00","runtime":100},
+         {"id":3,"name":"Episode 3","season":1,"number":3,"type":"regular","airdate":"2030-01-01","airstamp":"2030-01-01T12:00:00+00:00"},
+         {"id":4,"name":"Special","season":1,"number":null,"type":"insignificant_special","airdate":"2020-01-01"}]
+        """
+        let show = try TVmazeClient.makeDecoder().decode(TVShow.self, from: Data(showJSON.utf8))
+        let eps = try TVmazeClient.makeDecoder().decode([TVEpisode].self, from: Data(episodesJSON.utf8))
+        let d = TVmazeMapper.detail(show, episodes: eps, now: Date(timeIntervalSince1970: 1_800_000_000))   // Jan 2027
+        XCTAssertTrue(show.isKorean)
+        XCTAssertEqual(d.originalName, "사랑의 불시착")
+        XCTAssertEqual(d.overview, "Crash Landing follows a heiress & an officer.")
+        XCTAssertEqual(d.runtimeMinutes, 101)
         XCTAssertEqual(d.realSeasons.count, 1)
-        XCTAssertEqual(d.credits?.cast.first?.character, "B")
-        XCTAssertEqual(d.year, "2024")
-        XCTAssertEqual(TMDBImage.url("/p.jpg")?.absoluteString, "https://image.tmdb.org/t/p/w500/p.jpg")
+        XCTAssertEqual(d.realSeasons.first?.name, "Season 1")
+        XCTAssertEqual(d.numberOfEpisodes, 3)          // special excluded
+        XCTAssertEqual(d.lastEpisodeToAir?.episodeNumber, 2)
+        XCTAssertEqual(d.nextEpisodeToAir?.episodeNumber, 3)
+        XCTAssertEqual(d.credits?.cast.count, 1)       // duplicate person removed
+        XCTAssertEqual(d.credits?.cast.first?.character, "Ri Jung Hyuk")
+        XCTAssertEqual(d.year, "2019")
+        XCTAssertEqual(d.status, "Ended")
+        XCTAssertEqual(d.voteAverage, 8.0)
+        XCTAssertEqual(d.backdropPath, "https://static.tvmaze.com/bg.jpg")
+        XCTAssertEqual(Set(d.genres.map(\.name)), ["Drama", "Comedy", "Romance"])
+        XCTAssertEqual(TVmazeMapper.season(1, showId: 42756, episodes: eps).episodes.map(\.episodeNumber), [1, 2, 3])
+        XCTAssertEqual(ShowImage.url("https://static.tvmaze.com/m.jpg")?.absoluteString, "https://static.tvmaze.com/m.jpg")
+        XCTAssertNil(ShowImage.url("/p.jpg"))
+        XCTAssertEqual(TVmazeMapper.drama(show).originalLanguage, "ko")
+    }
+
+    func testScheduleDecodingBothShapes() throws {
+        let json = """
+        [{"id":1,"show":{"id":10,"name":"A","language":"Korean","type":"Scripted"}},
+         {"id":2,"_embedded":{"show":{"id":11,"name":"B","language":"Korean","type":"Scripted"}}}]
+        """
+        let rows = try JSONDecoder().decode([TVScheduleItem].self, from: Data(json.utf8))
+        XCTAssertEqual(rows.compactMap(\.resolvedShow).map(\.id), [10, 11])
+    }
+
+    func testBundledSeed() {
+        let shows = KDramaSeed.shows
+        XCTAssertGreaterThan(shows.count, 100)
+        XCTAssertEqual(Set(shows.map(\.id)).count, shows.count)
+        XCTAssertTrue(shows.allSatisfy { $0.poster?.hasPrefix("https://") == true })
+        XCTAssertFalse(KDramaSeed.byRating.isEmpty)
+        XCTAssertFalse(KDramaSeed.byPopularity.filter { $0.genreIds.contains(18) }.isEmpty)
+        XCTAssertFalse(KDramaSeed.byPopularity.filter { KoreanNetworks.matches(1, name: $0.network) }.isEmpty)
+    }
+
+    func testGenreAndNetworkMapping() {
+        XCTAssertEqual(GenreCatalog.ids(["Drama", "Science-Fiction", "Fantasy", "Nope"]), [18, 10765])
+        XCTAssertTrue(KoreanNetworks.matches(9, name: "ENA"))
+        XCTAssertFalse(KoreanNetworks.matches(9, name: "Channel Nine"))
+        XCTAssertTrue(KoreanNetworks.matches(3, name: "KBS2"))
+    }
+
+    func testRequestURLEncoding() {
+        let url = TVmazeTransport.url("/shows/1", [("embed[]", "cast"), ("embed[]", "seasons")])
+        XCTAssertEqual(url.host, "api.tvmaze.com")
+        XCTAssertEqual(url.path, "/shows/1")
+        XCTAssertEqual(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.map(\.name), ["embed[]", "embed[]"])
+    }
+
+    /// Opt-in network test: `TVMAZE_LIVE=1 swift test --filter testLiveTVmaze`.
+    func testLiveTVmaze() async throws {
+        guard ProcessInfo.processInfo.environment["TVMAZE_LIVE"] == "1" else { throw XCTSkip("set TVMAZE_LIVE=1 to hit api.tvmaze.com") }
+        let client = TVmazeClient(transport: TVmazeTransport(useDisk: false))
+        let found = try await client.search("crash landing on you")
+        XCTAssertTrue(found.contains { $0.id == 42756 })
+        let d = try await client.detail(id: 42756)
+        XCTAssertEqual(d.numberOfEpisodes, 16)
+        XCTAssertEqual(d.originalName, "사랑의 불시착")
+        XCTAssertFalse(d.credits?.cast.isEmpty ?? true)
+        XCTAssertNotNil(d.backdropPath)
+        let season = try await client.season(showId: 42756, number: 1)
+        XCTAssertEqual(season.episodes.count, 16)
+        let airing = try await client.section(.airing)
+        print("airing:", airing.map(\.name))
+        XCTAssertFalse(airing.isEmpty)
+        let people = try await client.searchPeople("Hyun Bin")
+        let pid = try XCTUnwrap(people.first?.id)
+        let p = try await client.person(id: pid)
+        XCTAssertFalse(p.dramas.isEmpty)
+        print("person dramas:", p.dramas.prefix(5).map(\.name), p.placeOfBirth ?? "-")
     }
 
     func testStatsAndBadges() async throws {

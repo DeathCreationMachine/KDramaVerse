@@ -28,7 +28,7 @@ struct DramaDetailView: View {
                     listsSection(d)
                     episodes(d)
                     discussionSection(d)
-                    TMDBAttribution()
+                    TVmazeAttribution()
                 }
                 .padding(.bottom, 16)
             } else if let error {
@@ -64,7 +64,7 @@ struct DramaDetailView: View {
                 Text(d.name).font(Theme.display(32, relativeTo: .largeTitle)).foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true)
                 if let o = d.originalName, o != d.name { Text(o).font(Theme.displayItalic(19)).foregroundStyle(Theme.accent) }
-                if let v = d.voteAverage, v > 0 { RatingBadge(value: v, label: "TMDB").padding(.top, 2) }
+                if let v = d.voteAverage, v > 0 { RatingBadge(value: v, label: "TVmaze").padding(.top, 2) }
             }
         }
         .padding(.horizontal, 16).padding(.top, 12)
@@ -218,7 +218,7 @@ struct DramaDetailView: View {
                             NavigationLink(value: Route.person(c.id)) {
                             VStack(spacing: 6) {
                                 Group {
-                                    if let url = TMDBImage.url(c.profilePath, size: "w185") {
+                                    if let url = ShowImage.url(c.profilePath) {
                                         AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Theme.surface2 }
                                     } else {
                                         ZStack { Theme.surface2; Text(String(c.name.prefix(1))).font(Theme.display(24)).foregroundStyle(Theme.accent) }

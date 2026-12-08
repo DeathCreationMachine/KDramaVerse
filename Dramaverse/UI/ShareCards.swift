@@ -89,7 +89,7 @@ enum ShareCardRenderer {
         }
         var posters: [Int: UIImage] = [:]
         for (id, path) in ids {
-            if let url = TMDBImage.url(path, size: "w500"), let result = try? await URLSession.shared.data(from: url), let img = UIImage(data: result.0) {
+            if let url = ShowImage.url(path), let result = try? await URLSession.shared.data(from: url), let img = UIImage(data: result.0) {
                 posters[id] = img
             }
         }

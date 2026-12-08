@@ -55,18 +55,16 @@ jobs:
       # Optional service keys -> Config/Secrets.xcconfig (missing ones fall back to demo mode in the app).
       - name: Write Secrets.xcconfig
         env:
-          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           SUPABASE_HOST: ${{ secrets.SUPABASE_HOST }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           UNITY_GAME_ID: ${{ secrets.UNITY_GAME_ID }}
         run: |
           {
-            echo "TMDB_API_KEY = $TMDB_API_KEY"
             echo "SUPABASE_HOST = $SUPABASE_HOST"
             echo "SUPABASE_ANON_KEY = $SUPABASE_ANON_KEY"
             echo "UNITY_GAME_ID = $UNITY_GAME_ID"
           } > Config/Secrets.xcconfig
-          for k in TMDB_API_KEY SUPABASE_HOST SUPABASE_ANON_KEY UNITY_GAME_ID; do [ -n "${!k}" ] && echo "$k: set" || echo "::warning::$k not set (demo fallback)"; done
+          for k in SUPABASE_HOST SUPABASE_ANON_KEY UNITY_GAME_ID; do [ -n "${!k}" ] && echo "$k: set" || echo "::warning::$k not set (demo fallback)"; done
 
       - name: Install XcodeGen & generate project
         run: |
@@ -128,7 +126,7 @@ jobs:
             if [ ! -e "$app/Frameworks/$fw" ]; then echo "::error::$rp is linked via @rpath but $fw is not embedded in Frameworks"; fail=1; fi
           done
           for f in "$app"/Frameworks/*.framework; do [ -e "$f" ] || continue; codesign --verify --strict "$f" || { echo "::error::$f not signed"; fail=1; }; done
-          for k in NSUserTrackingUsageDescription SKAdNetworkItems CFBundleShortVersionString TMDBAPIKey; do
+          for k in NSUserTrackingUsageDescription SKAdNetworkItems CFBundleShortVersionString; do
             /usr/libexec/PlistBuddy -c "Print :$k" "$app/Info.plist" >/dev/null 2>&1 || { echo "::error::Info.plist missing $k"; fail=1; }
           done
           ent=$(codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -convert xml1 -o - - 2>/dev/null || true)

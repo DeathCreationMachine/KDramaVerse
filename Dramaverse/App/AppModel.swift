@@ -105,7 +105,7 @@ final class AppModel {
         let scenario = args.firstIndex(of: "-ui-scenario").flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil }
         self.scenario = scenario
         scenarioPlus = scenario != nil && args.contains("-plus")
-        catalog = config.hasTMDB ? TMDBClient(apiKey: config.tmdbAPIKey!) : MockDramaService()
+        catalog = config.hasLiveCatalog ? TVmazeClient() : MockDramaService()
         if config.hasSupabase, let url = config.supabaseURL, let key = config.supabaseAnonKey {
             backend = SupabaseBackend(url: url, anonKey: key)
         } else if scenario != nil {

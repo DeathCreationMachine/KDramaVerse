@@ -6,7 +6,7 @@ These terms are an agreement between you and Khalid Saif ("we") for the KDramaVe
 
 ## 1. What KDramaVerse is
 
-KDramaVerse is a tracker for Korean dramas. It shows information about shows (titles, posters, cast, air dates) from The Movie Database (TMDB) and lets you keep lists, log episodes, rate, review and discuss. **KDramaVerse does not host, stream, sell or link to video content.**
+KDramaVerse is a tracker for Korean dramas. It shows information about shows (titles, posters, cast, air dates) from TVmaze and lets you keep lists, log episodes, rate, review and discuss. **KDramaVerse does not host, stream, sell or link to video content.**
 
 ## 2. Your account
 
@@ -45,7 +45,7 @@ Free users see banner ads provided by Unity Ads. See the Privacy Policy for deta
 
 ## 7. Third-party data
 
-Show data and images come from TMDB. *This product uses the TMDB API but is not endorsed or certified by TMDB.* Show titles and artwork belong to their respective owners.
+Show data and images come from [TVmaze](https://www.tvmaze.com) and are licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). *Data from TVmaze.* Show titles and artwork belong to their respective owners.
 
 ## 8. Termination
 

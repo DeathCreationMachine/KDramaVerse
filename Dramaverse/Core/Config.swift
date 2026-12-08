@@ -3,7 +3,6 @@ import Foundation
 /// Keys come from Config/App.xcconfig (+ optional git-ignored Config/Secrets.xcconfig) via Info.plist.
 /// Any missing key switches that feature to its offline/demo fallback.
 struct AppConfig: Sendable {
-    var tmdbAPIKey: String?
     var supabaseURL: URL?
     var supabaseAnonKey: String?
     var unityGameID: String?
@@ -11,8 +10,7 @@ struct AppConfig: Sendable {
 
     static let current = AppConfig(bundle: .main, arguments: ProcessInfo.processInfo.arguments)
 
-    init(tmdbAPIKey: String?, supabaseURL: URL?, supabaseAnonKey: String?, unityGameID: String?, forceDemo: Bool = false) {
-        self.tmdbAPIKey = tmdbAPIKey
+    init(supabaseURL: URL?, supabaseAnonKey: String?, unityGameID: String?, forceDemo: Bool = false) {
         self.supabaseURL = supabaseURL
         self.supabaseAnonKey = supabaseAnonKey
         self.unityGameID = unityGameID
@@ -21,7 +19,6 @@ struct AppConfig: Sendable {
 
     init(bundle: Bundle, arguments: [String]) {
         func value(_ key: String) -> String? { AppConfig.clean(bundle.object(forInfoDictionaryKey: key) as? String) }
-        tmdbAPIKey = value("TMDBAPIKey")
         supabaseURL = AppConfig.supabaseURL(from: value("SupabaseHost"))
         supabaseAnonKey = value("SupabaseAnonKey")
         unityGameID = value("UnityGameID")
@@ -43,7 +40,8 @@ struct AppConfig: Sendable {
         return url
     }
 
-    var hasTMDB: Bool { !forceDemo && tmdbAPIKey != nil }
+    /// TVmaze needs no key, so the live catalog is on unless a demo/UI-test launch asks for sample data.
+    var hasLiveCatalog: Bool { !forceDemo }
     var hasSupabase: Bool { !forceDemo && supabaseURL != nil && supabaseAnonKey != nil }
     var hasAds: Bool { !forceDemo && unityGameID != nil }
 
@@ -51,5 +49,6 @@ struct AppConfig: Sendable {
     static let termsURL = URL(string: "https://peacewinup.github.io/KDramaVerse/terms.html")!
     static let appleEULA = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
     static let supportEmail = "squidsaifsupport@gmail.com"
-    static let tmdbURL = URL(string: "https://www.themoviedb.org")!
+    static let tvmazeURL = URL(string: "https://www.tvmaze.com")!
+    static let tvmazeLicenseURL = URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!
 }

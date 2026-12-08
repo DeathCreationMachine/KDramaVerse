@@ -35,7 +35,7 @@ To run your account and sync your lists across devices; to show your public prof
 ## Service providers
 
 - **Supabase** (database, authentication, file storage and server functions).
-- **The Movie Database (TMDB)** for show information. The app requests show data from TMDB; no personal data is sent to TMDB. *This product uses the TMDB API but is not endorsed or certified by TMDB.*
+- **[TVmaze](https://www.tvmaze.com)** for show information and images. The app requests show data (titles, posters, cast, air dates) from TVmaze's public API and loads images from its servers. No account data is sent to TVmaze; like any web request, TVmaze can see your device's IP address. Our server also asks TVmaze for episode air dates using show IDs only. *Data from TVmaze, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).*
 - **Apple** (Sign in with Apple, push notifications, in-app purchases).
 - **Unity Ads** (advertising for free users).
 

@@ -21,7 +21,6 @@
 	<key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
 	<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
 	<key>NSUserTrackingUsageDescription</key><string>Your data is used to show you more relevant ads. KDramaVerse Plus members see no ads.</string>
-	<key>TMDBAPIKey</key><string>$(TMDB_API_KEY)</string>
 	<key>SupabaseHost</key><string>$(SUPABASE_HOST)</string>
 	<key>SupabaseAnonKey</key><string>$(SUPABASE_ANON_KEY)</string>
 	<key>UnityGameID</key><string>$(UNITY_GAME_ID)</string>

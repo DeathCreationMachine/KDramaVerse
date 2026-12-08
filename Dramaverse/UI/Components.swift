@@ -11,7 +11,7 @@ struct PosterView: View {
 
     var body: some View {
         ZStack {
-            if let url = TMDBImage.url(posterPath, size: "w342") {
+            if let url = ShowImage.url(posterPath) {
                 AsyncImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { GeneratedPoster(showId: showId, title: title, subtitle: subtitle) }
                 }
@@ -33,7 +33,7 @@ private struct PosterSizing: ViewModifier {
     }
 }
 
-/// Original typographic poster used when there's no TMDB artwork (demo catalog / missing poster).
+/// Original typographic poster used when there's no poster artwork (demo catalog / missing poster).
 /// Flat pigment field, one geometric mark, Korean title set large. No gradients or symbols.
 struct GeneratedPoster: View {
     let showId: Int
@@ -227,12 +227,12 @@ struct EmptyState: View {
     }
 }
 
-/// Shown when TMDB isn't configured: makes it obvious the catalog is sample data.
+/// Shown in demo mode: makes it obvious the catalog is sample data.
 struct DemoCatalogNotice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text("Sample catalog").eyebrow()
-            Text("No TMDB key is set, so these are fictional dramas. Add TMDB_API_KEY to load the real database.")
+            Text("Demo mode: these are fictional dramas. The real catalog loads from TVmaze when you launch the app normally.")
                 .font(.footnote).foregroundStyle(Theme.textMuted).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -240,20 +240,23 @@ struct DemoCatalogNotice: View {
         .overlay(alignment: .top) { Rule() }
         .overlay(alignment: .bottom) { Rule() }
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("tmdbPlaceholder")
+        .accessibilityIdentifier("demoCatalogNotice")
     }
 }
 
-/// TMDB attribution required by the TMDB API terms.
-struct TMDBAttribution: View {
+/// TVmaze attribution (CC BY-SA 4.0 requires credit and a link).
+struct TVmazeAttribution: View {
     var body: some View {
         VStack(spacing: 4) {
-            Text("Data provided by TMDB").font(.caption.weight(.bold)).foregroundStyle(Theme.textDim)
-            Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
+            Link(destination: AppConfig.tvmazeURL) {
+                Text("Data from TVmaze").font(.caption.weight(.bold)).foregroundStyle(Theme.textDim).underline()
+            }
+            Text("Show information and images from TVmaze.com, licensed CC BY-SA 4.0.")
                 .font(.caption2).foregroundStyle(Theme.textMuted).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
+        .accessibilityIdentifier("tvmazeAttribution")
     }
 }
 

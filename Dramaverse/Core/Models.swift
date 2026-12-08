@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - Catalog (TMDB metadata only; the app never hosts or streams video)
+// MARK: - Catalog (TVmaze metadata only; the app never hosts or streams video)
 
 struct Drama: Codable, Sendable, Hashable, Identifiable {
     var id: Int
@@ -357,7 +357,7 @@ struct TrendingDrama: Sendable, Hashable, Identifiable {
     var id: Int { snapshot.showId }
 }
 
-// MARK: - People (TMDB)
+// MARK: - People (TVmaze)
 
 struct Person: Codable, Sendable, Hashable, Identifiable {
     var id: Int

@@ -16,7 +16,7 @@ struct MyProfileView: View {
                         EmptyState(symbol: "person.crop.circle.badge.plus", title: "Join KDramaVerse",
                                    message: "Keep a diary of every drama and episode, rate in half-stars, write reviews, make lists and follow friends.")
                         Button("Sign In") { model.showAuth = true }.buttonStyle(PrimaryButtonStyle()).padding(.horizontal, 40)
-                        NavigationLink("Settings & Legal", value: Route.settings).foregroundStyle(Theme.roseSoft)
+                        NavigationLink("Settings & Legal", value: Route.settings).foregroundStyle(Theme.accent)
                     }
                     .padding(.top, 60)
                 }
@@ -55,7 +55,7 @@ struct MemberProfileView: View {
     var body: some View {
         ScrollView {
             if let s = summary {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 28) {
                     header(s)
                     favorites(s)
                     if !diary.isEmpty { recent }
@@ -79,7 +79,7 @@ struct MemberProfileView: View {
         .toolbar {
             if isMe {
                 ToolbarItem(placement: .primaryAction) {
-                    NavigationLink(value: Route.settings) { Image(systemName: "gearshape.fill") }.accessibilityLabel("Settings")
+                    NavigationLink(value: Route.settings) { Image(systemName: "gearshape") }.accessibilityLabel("Settings")
                 }
             } else if summary != nil {
                 ToolbarItem(placement: .primaryAction) {
@@ -98,14 +98,20 @@ struct MemberProfileView: View {
     // MARK: Sections
 
     private func header(_ s: MemberSummary) -> some View {
-        VStack(spacing: 10) {
-            AvatarView(profile: s.profile, size: 92)
-            UserNameLabel(profile: s.profile, font: Theme.title(24))
-            if !s.bio.isEmpty { Text(s.bio).font(.subheadline).foregroundStyle(Theme.textDim).multilineTextAlignment(.center) }
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 16) {
+                AvatarView(profile: s.profile, size: 76)
+                VStack(alignment: .leading, spacing: 4) {
+                    UserNameLabel(profile: s.profile, font: Theme.display(30, relativeTo: .largeTitle))
+                    if !s.bio.isEmpty { Text(s.bio).font(Theme.readingItalic(15)).foregroundStyle(Theme.textMuted).fixedSize(horizontal: false, vertical: true) }
+                }
+                Spacer(minLength: 0)
+            }
             if isMe {
                 NavigationLink(value: Route.editProfile) {
-                    Label("Edit Profile", systemImage: "pencil").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                        .padding(.horizontal, 18).padding(.vertical, 8).background(Theme.elevated, in: Capsule())
+                    Text("Edit profile").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
+                        .padding(.horizontal, 16).padding(.vertical, 8)
+                        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Theme.border, lineWidth: 1))
                 }
                 .accessibilityIdentifier("editProfileButton")
             } else {
@@ -118,19 +124,16 @@ struct MemberProfileView: View {
                 count("\(s.following)", "Following", .following(userId))
                 count("\(s.followers)", "Followers", .followers(userId))
             }
-            .padding(.top, 6)
+            .padding(.vertical, 12)
+            .overlay(alignment: .top) { Rule() }
+            .overlay(alignment: .bottom) { Rule() }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 16)
-        .background(RadialGradient(colors: [s.profile.isPlus ? s.profile.nameColor.color.opacity(0.3) : Theme.rose.opacity(0.22), .clear],
-                                   center: .top, startRadius: 10, endRadius: 240))
-        .card(24)
     }
 
     @ViewBuilder private func count(_ value: String, _ label: String, _ route: Route?) -> some View {
         let content = VStack(spacing: 2) {
-            Text(value).font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
-            Text(label).font(.caption2).foregroundStyle(Theme.textDim)
+            Text(value).font(Theme.display(22, relativeTo: .title3)).monospacedDigit().foregroundStyle(Theme.text)
+            Text(label).font(.system(size: 11)).foregroundStyle(Theme.textMuted)
         }
         .frame(maxWidth: .infinity)
         if let route { NavigationLink(value: route) { content }.buttonStyle(.plain) } else { content }
@@ -139,7 +142,7 @@ struct MemberProfileView: View {
     private func favorites(_ s: MemberSummary) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("FAVORITE DRAMAS").font(.caption.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+                Text("Favorite Dramas").eyebrow()
                 Spacer()
                 if isMe { Button("Edit") { editingFavorites = true }.font(.caption.weight(.bold)).foregroundStyle(Theme.roseSoft) }
             }
@@ -151,8 +154,8 @@ struct MemberProfileView: View {
                         }
                         .buttonStyle(.plain)
                     } else {
-                        RoundedRectangle(cornerRadius: 14).fill(Theme.card).aspectRatio(2 / 3, contentMode: .fit)
-                            .overlay(Image(systemName: isMe ? "plus" : "heart").foregroundStyle(Theme.textDim))
+                        RoundedRectangle(cornerRadius: 3).strokeBorder(Theme.border, style: StrokeStyle(lineWidth: 1, dash: [3, 3])).aspectRatio(2 / 3, contentMode: .fit)
+                            .overlay(Image(systemName: isMe ? "plus" : "heart").foregroundStyle(Theme.textMuted))
                             .onTapGesture { if isMe { editingFavorites = true } }
                     }
                 }
@@ -164,7 +167,7 @@ struct MemberProfileView: View {
     private var recent: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("RECENT ACTIVITY").font(.caption.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+                Text("Recent Activity").eyebrow()
                 Spacer()
                 NavigationLink("All", value: Route.diary(userId)).font(.caption.weight(.bold)).foregroundStyle(Theme.roseSoft)
             }
@@ -175,7 +178,7 @@ struct MemberProfileView: View {
                             PosterView(showId: e.showId, title: e.showName, posterPath: e.posterPath)
                             HStack(spacing: 3) {
                                 StarsView(rating10: e.rating, size: 8)
-                                if e.liked { Image(systemName: "heart.fill").font(.system(size: 8)).foregroundStyle(Theme.rose) }
+                                if e.liked { Image(systemName: "heart.fill").font(.system(size: 8)).foregroundStyle(Theme.signal) }
                                 if e.hasReview { Image(systemName: "text.alignleft").font(.system(size: 8)).foregroundStyle(Theme.textDim) }
                             }
                         }
@@ -190,74 +193,68 @@ struct MemberProfileView: View {
     @ViewBuilder private var ownExtras: some View {
         plusCard
         let st = model.stats
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("STATS").font(.caption.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+                Text("Stats").eyebrow()
                 Spacer()
-                NavigationLink("See all", value: Route.stats).font(.caption.weight(.bold)).foregroundStyle(Theme.roseSoft)
+                NavigationLink("See all", value: Route.stats).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent)
             }
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
                 tile("\(st.episodesWatched)", "Episodes")
                 tile(String(format: "%.0f h", st.hoursWatched), "Watched")
                 tile(st.averageRating.map { String(format: "%.1f★", $0) } ?? "–", "Avg rating")
             }
-            NavigationLink(value: Route.yearInReview) {
-                HStack {
-                    Image(systemName: "sparkles").foregroundStyle(Theme.plusGradient)
-                    Text("\(String(st.year)) Year in Review").font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
-                    if !model.isPlus { PlusTag() }
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textDim)
-                }
-                .padding(14).card(14)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("yearInReviewLink")
-            NavigationLink(value: Route.tracking) {
-                HStack {
-                    Image(systemName: "play.tv.fill").foregroundStyle(Theme.roseSoft)
-                    Text("Watching & episode tracker").font(.subheadline.weight(.bold)).foregroundStyle(Theme.text)
-                    Spacer()
-                    Text("\(model.library.filter { $0.status == .watching }.count)").foregroundStyle(Theme.textDim)
-                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textDim)
-                }
-                .padding(14).card(14)
-            }
-            .buttonStyle(.plain)
+            linkRow("\(String(st.year)) Year in Review", trailing: nil, plus: !model.isPlus, id: "yearInReviewLink", route: .yearInReview)
+            linkRow("Watching & episode tracker", trailing: "\(model.library.filter { $0.status == .watching }.count)", plus: false, id: "trackerLink", route: .tracking)
             badges
         }
     }
 
-    private func tile(_ value: String, _ label: String) -> some View {
-        VStack(spacing: 2) {
-            Text(value).font(Theme.title(20)).foregroundStyle(Theme.text).minimumScaleFactor(0.7).lineLimit(1)
-            Text(label).font(.caption2).foregroundStyle(Theme.textDim)
+    private func linkRow(_ title: String, trailing: String?, plus: Bool, id: String, route: Route) -> some View {
+        NavigationLink(value: route) {
+            HStack {
+                Text(title).font(Theme.display(18, relativeTo: .headline)).foregroundStyle(Theme.text)
+                if plus { PlusTag() }
+                Spacer()
+                if let trailing { Text(trailing).monospacedDigit().foregroundStyle(Theme.textMuted) }
+                Text("→").foregroundStyle(Theme.accent)
+            }
+            .padding(.vertical, 12)
+            .overlay(alignment: .top) { Rule() }
         }
-        .frame(maxWidth: .infinity).padding(.vertical, 12).card(14)
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+
+    private func tile(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(Theme.display(26, relativeTo: .title2)).monospacedDigit().foregroundStyle(Theme.text).minimumScaleFactor(0.7).lineLimit(1)
+            Text(label).font(.system(size: 11)).foregroundStyle(Theme.textMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var plusCard: some View {
         if model.isPlus {
             HStack(spacing: 12) {
-                Image(systemName: "crown.fill").font(.title3).foregroundStyle(Theme.plusGradient)
-                Text("KDramaVerse Plus").font(.headline).foregroundStyle(Theme.text)
+                Text("KDramaVerse Plus").font(Theme.display(18, relativeTo: .headline)).foregroundStyle(Theme.accent)
                 Spacer()
-                Button("Manage") { model.showPaywall = true }.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.roseSoft)
+                Button("Manage") { model.showPaywall = true }.font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.accent)
             }
-            .padding(14).card()
+            .padding(.vertical, 12)
+            .overlay(alignment: .top) { Rule() }
         } else {
             Button { model.showPaywall = true } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "crown.fill").font(.title2).foregroundStyle(Theme.plumDeep)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Get KDramaVerse Plus").font(.headline).foregroundStyle(Theme.plumDeep)
-                        Text("No ads, Year in Review, GIF avatars & name colors").font(.caption).foregroundStyle(Theme.plumDeep.opacity(0.8))
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Get KDramaVerse Plus").font(Theme.display(19, relativeTo: .headline)).foregroundStyle(Theme.onAccent)
+                        Text("No ads, Year in Review, GIF avatars and name colors").font(.system(size: 13)).foregroundStyle(Theme.onAccent.opacity(0.85))
                     }
                     Spacer()
-                    Image(systemName: "chevron.right").foregroundStyle(Theme.plumDeep)
+                    Text("→").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.onAccent)
                 }
                 .padding(14)
-                .background(Theme.plusGradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(Theme.accent, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
             .accessibilityIdentifier("plusUpsell")
         }
@@ -266,7 +263,7 @@ struct MemberProfileView: View {
     private var badges: some View {
         let earned = model.allBadges
         return VStack(alignment: .leading, spacing: 8) {
-            Text("BADGES").font(.caption.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+            Text("Badges").eyebrow()
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 8) {
                 ForEach(earned) { BadgeChip(badge: $0) }
                 ForEach(BadgeCatalog.all.filter { !earned.contains($0) }) { b in BadgeChip(badge: b).opacity(0.35) }
@@ -285,7 +282,7 @@ struct MemberProfileView: View {
     @ViewBuilder private var ratingsSpread: some View {
         if let h = memberHistogram {
             VStack(alignment: .leading, spacing: 8) {
-                Text("RATINGS").font(.caption.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+                Text("Ratings").eyebrow()
                 RatingHistogramView(histogram: h)
             }
         }
@@ -302,7 +299,7 @@ struct MemberProfileView: View {
             if diary.isEmpty { EmptyState(symbol: "book.closed", title: "No diary entries", message: isMe ? "Tap + to log a drama or an episode." : "") }
             VStack(spacing: 8) {
                 ForEach(diary.prefix(12)) { e in
-                    NavigationLink(value: Route.review(e.id)) { DiaryRow(entry: e).padding(10).card(14) }.buttonStyle(.plain)
+                    NavigationLink(value: Route.review(e.id)) { DiaryRow(entry: e).padding(.vertical, 10).overlay(alignment: .bottom) { Rule() } }.buttonStyle(.plain)
                 }
                 if diary.count > 12 { NavigationLink("Full diary", value: Route.diary(userId)).foregroundStyle(Theme.roseSoft) }
             }
@@ -317,15 +314,15 @@ struct MemberProfileView: View {
         case .likes:
             if likedDramas.isEmpty && likedReviews.isEmpty && likedLists.isEmpty { EmptyState(symbol: "heart", title: "No likes yet", message: "") }
             if !likedDramas.isEmpty {
-                Text("DRAMAS").font(.caption.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+                Text("Dramas").eyebrow()
                 posterGrid(likedDramas)
             }
             if !likedReviews.isEmpty {
-                Text("REVIEWS").font(.caption.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+                Text("Reviews").eyebrow()
                 ForEach(likedReviews) { ReviewCard(entry: $0) }
             }
             if !likedLists.isEmpty {
-                Text("LISTS").font(.caption.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+                Text("Lists").eyebrow()
                 ForEach(likedLists) { ListCard(list: $0) }
             }
         }

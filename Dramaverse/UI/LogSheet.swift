@@ -85,7 +85,7 @@ struct LogSheet: View {
                             HStack(spacing: 6) {
                                 ForEach(tags, id: \.self) { t in
                                     Text(t).font(.caption.weight(.semibold)).foregroundStyle(Theme.text)
-                                        .padding(.horizontal, 10).padding(.vertical, 5).background(Theme.elevated, in: Capsule())
+                                        .padding(.horizontal, 10).padding(.vertical, 5).overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Theme.border, lineWidth: 1))
                                 }
                             }
                         }

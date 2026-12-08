@@ -9,20 +9,24 @@ struct CommunityView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                VStack(spacing: 0) {
                     ForEach(boards) { b in
                         NavigationLink(value: Route.board(b)) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Image(systemName: b.symbol).font(.title2).foregroundStyle(Theme.roseSoft)
-                                Text(b.title).font(.headline).foregroundStyle(Theme.text).lineLimit(1)
-                                Text(b.subtitle).font(.caption).foregroundStyle(Theme.textDim).lineLimit(2, reservesSpace: true)
+                            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(b.title).font(Theme.display(20, relativeTo: .headline)).foregroundStyle(Theme.text).lineLimit(1)
+                                    Text(b.subtitle).font(.system(size: 13)).foregroundStyle(Theme.textMuted).lineLimit(1)
+                                }
+                                Spacer(minLength: 0)
+                                Text("→").foregroundStyle(Theme.accent)
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(14).card()
+                            .padding(.vertical, 12)
+                            .overlay(alignment: .bottom) { Rule() }
                         }
                         .buttonStyle(.plain)
                     }
                 }
+                .overlay(alignment: .top) { Rule() }
                 SectionHeader(title: "Latest threads")
                 if latest.isEmpty { EmptyState(symbol: "bubble.left.and.bubble.right", title: "It's quiet here", message: "Start the first thread!") }
                 ForEach(latest) { t in
@@ -65,23 +69,22 @@ struct ThreadRow: View {
                 Text("· \(thread.createdAt.relative)").font(.caption).foregroundStyle(Theme.textDim)
                 Spacer()
                 if let show = thread.showName {
-                    Text(show).font(.caption2.weight(.bold)).foregroundStyle(Theme.roseSoft)
-                        .padding(.horizontal, 8).padding(.vertical, 3).background(Theme.rose.opacity(0.15), in: Capsule()).lineLimit(1)
+                    Text(show).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accent).lineLimit(1)
                 } else if showBoard {
-                    Text(thread.boardId.capitalized).font(.caption2.weight(.bold)).foregroundStyle(Theme.lavender)
+                    Text(thread.boardId.capitalized).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.textMuted)
                 }
             }
-            Text(thread.title).font(.headline).foregroundStyle(Theme.text).lineLimit(2)
-            Text(thread.body).font(.subheadline).foregroundStyle(Theme.textDim).lineLimit(2)
+            Text(thread.title).font(Theme.display(19, relativeTo: .headline)).foregroundStyle(Theme.text).lineLimit(2)
+            Text(thread.body).font(Theme.reading(15)).foregroundStyle(Theme.textMuted).lineLimit(2)
             HStack(spacing: 16) {
                 Label("\(thread.likeCount)", systemImage: thread.likedByMe ? "heart.fill" : "heart")
                 Label("\(thread.replyCount)", systemImage: "bubble.right")
             }
             .font(.caption.weight(.semibold)).foregroundStyle(Theme.textDim)
         }
-        .padding(14)
+        .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
+        .overlay(alignment: .bottom) { Rule() }
     }
 }
 
@@ -204,18 +207,18 @@ struct ThreadView: View {
                     .lineLimit(1...5)
                     .focused($focused)
                     .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 20))
+                    .background(Theme.surface1, in: RoundedRectangle(cornerRadius: 6, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.border, lineWidth: 1))
                     .disabled(!model.signedIn)
                     .onTapGesture { _ = model.requireSignIn() }
                 Button { Task { await send() } } label: {
-                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 34)).foregroundStyle(Theme.rose)
+                    Text("Post").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.accent).padding(.vertical, 10)
                 }
                 .disabled(replyText.trimmingCharacters(in: .whitespaces).isEmpty || sending)
                 .accessibilityLabel("Send reply")
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(.ultraThinMaterial)
+        .background(Theme.canvas).overlay(alignment: .top) { Rule() }
     }
 
     private func toggleLike(_ p: Post, _ liked: Bool) {
@@ -275,13 +278,14 @@ struct PostRow: View {
                 Text("↪︎ \(replyTo.author?.username ?? "reply"): \(replyTo.body)").font(.caption).foregroundStyle(Theme.textDim).lineLimit(1)
                     .padding(6).background(Theme.elevated.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
             }
-            Text(post.body).font(.subheadline).foregroundStyle(Theme.text.opacity(0.95))
+            Text(post.body).font(Theme.reading(16)).foregroundStyle(Theme.text).lineSpacing(2)
             HStack(spacing: 18) {
                 LikeButton(liked: post.likedByMe, count: post.likeCount, action: onLike)
                 Button("Reply", action: onReply).font(.caption.weight(.semibold)).foregroundStyle(Theme.textDim)
             }
         }
-        .padding(14).card()
+        .padding(.vertical, 14)
+        .overlay(alignment: .bottom) { Rule() }
     }
 }
 

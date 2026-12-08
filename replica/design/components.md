@@ -1,14 +1,11 @@
-# Components (KDramaVerse primitives, SwiftUI)
-- **PosterView**: TMDB poster or original generated poster; sizes 34/52/64/86/110/124 pt; 2:3; radius md; long titles truncate.
-- **StarRating** (display): 0.5–5 in half steps from rating10 (1–10); star colour `star`; a11y label "3.5 stars".
-- **StarPicker** (input): drag/tap across 5 stars, half-star precision, clear by tapping the same value; a11y adjustable.
-- **LikeHeart**: toggle, `like` colour when on; count optional.
-- **LogRow** / **DiaryRow**: day number, poster, title, stars, heart, rewatch ↻, review ≡ indicators.
-- **ReviewCard**: avatar, name (Plus colour), stars, spoiler gate, excerpt, likes/comments counts.
-- **ListCard**: overlapping poster fan (5), title, owner, count, likes.
-- **ActivityRow**: actor avatar + sentence + poster thumb + relative time.
-- **Histogram**: 10 bars (0.5–5), average, counts, a11y summary.
-- **ShareCard**: 1080×1350 rendered by ImageRenderer; plum gradient, poster, stars, review excerpt, app wordmark text (no third-party marks).
-- **SegmentBar**: top segmented control for Home / Activity / Profile tabs; accent underline.
-- **PrimaryButton**: accent fill, `on-accent` text (6.7:1), disabled 50%.
-States everywhere: loading (ProgressView), empty (EmptyState), error (ErrorBanner), signed-out (sign-in prompt).
+# Components (v3)
+
+Flat, hairline-ruled. See tokens.json and unslop.md.
+
+- **Wordmark**: vector PDF asset `Wordmark` (docs/brand/wordmark.svg|pdf|png), traced from the supplied reference and re-filled with a gold gradient and thin deep-gold outline, so it reads on dark and light grounds.
+- **Poster**: 3pt radius, 1pt hairline. Fallback is a flat pigment field with a Korean title, one geometric mark.
+- **Section header**: 1pt rule, Newsreader 22, optional text action.
+- **Row**: content with a bottom rule (reviews, lists, activity, members, episodes). No card.
+- **Primary button**: solid gold, ink text, 6pt radius. **Chip**: 1pt outline, 4pt radius; selected = gold fill.
+- **Eyebrow**: 11pt semibold uppercase, 1.3 tracking, muted.
+- **Numbers**: Newsreader display with monospaced digits.

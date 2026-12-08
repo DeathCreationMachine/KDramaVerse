@@ -13,7 +13,7 @@ struct StarsView: View {
                 if r % 2 == 1 { Image(systemName: "star.leadinghalf.filled") }
             }
             .font(.system(size: size, weight: .bold))
-            .foregroundStyle(Theme.gold)
+            .foregroundStyle(Theme.accent)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Stars.label(r))
         }
@@ -73,7 +73,7 @@ struct HeartToggle: View {
     var size: CGFloat = 30
     var body: some View {
         Button { liked.toggle() } label: {
-            Image(systemName: liked ? "heart.fill" : "heart").font(.system(size: size)).foregroundStyle(liked ? Theme.rose : Theme.textDim)
+            Image(systemName: liked ? "heart.fill" : "heart").font(.system(size: size)).foregroundStyle(liked ? Theme.signal : Theme.textMuted)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(liked ? "Liked" : "Like")
@@ -92,7 +92,7 @@ struct PosterLink: View {
         NavigationLink(value: Route.drama(snapshot.showId)) {
             VStack(alignment: .leading, spacing: 4) {
                 PosterView(showId: snapshot.showId, title: snapshot.name, posterPath: snapshot.posterPath, width: width)
-                if caption { Text(snapshot.name).font(.caption2.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1).frame(width: width, alignment: .leading) }
+                if caption { Text(snapshot.name).font(Theme.reading(13)).foregroundStyle(Theme.text).lineLimit(1).frame(width: width, alignment: .leading) }
                 if let rating { StarsView(rating10: rating, size: 9) }
             }
         }
@@ -124,30 +124,30 @@ struct ReviewCard: View {
                         AvatarView(profile: entry.author, size: 26)
                         UserNameLabel(profile: entry.author, font: .footnote.weight(.semibold))
                         StarsView(rating10: entry.rating, size: 11)
-                        if entry.liked { Image(systemName: "heart.fill").font(.caption2).foregroundStyle(Theme.rose).accessibilityLabel("Liked") }
-                        if entry.rewatch { Image(systemName: "arrow.triangle.2.circlepath").font(.caption2).foregroundStyle(Theme.lavender).accessibilityLabel("Rewatch") }
+                        if entry.liked { Image(systemName: "heart.fill").font(.caption2).foregroundStyle(Theme.signal).accessibilityLabel("Liked") }
+                        if entry.rewatch { Image(systemName: "arrow.triangle.2.circlepath").font(.caption2).foregroundStyle(Theme.textMuted).accessibilityLabel("Rewatch") }
                         Spacer(minLength: 0)
                     }
                     if showPoster {
                         HStack(spacing: 6) {
-                            Text(entry.showName).font(.headline).foregroundStyle(Theme.text).lineLimit(1)
-                            if let s = entry.scopeLabel { Text(s).font(.caption.weight(.bold)).foregroundStyle(Theme.roseSoft) }
+                            Text(entry.showName).font(Theme.display(19, relativeTo: .headline)).foregroundStyle(Theme.text).lineLimit(1)
+                            if let s = entry.scopeLabel { Text(s).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent).monospacedDigit() }
                         }
                     } else if let s = entry.scopeLabel {
-                        Text(s).font(.caption.weight(.bold)).foregroundStyle(Theme.roseSoft)
+                        Text(s).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent).monospacedDigit()
                     }
                     if entry.containsSpoilers && !reveal && entry.userId != model.userID {
                         Button { reveal = true } label: {
-                            Label("This review may contain spoilers · tap to read", systemImage: "eye.slash").font(.subheadline).foregroundStyle(Theme.roseSoft)
+                            Text("Contains spoilers. Tap to read.").font(.subheadline.weight(.medium)).foregroundStyle(Theme.accent)
                         }
                         .buttonStyle(.plain)
                     } else {
-                        Text(entry.review).font(.subheadline).foregroundStyle(Theme.text.opacity(0.92)).lineLimit(6).multilineTextAlignment(.leading)
+                        Text(entry.review).font(Theme.reading(16)).foregroundStyle(Theme.text).lineSpacing(3).lineLimit(6).multilineTextAlignment(.leading)
                     }
                     HStack(spacing: 14) {
                         Label("\(entry.likeCount)", systemImage: entry.likedByMe ? "heart.fill" : "heart")
-                            .foregroundStyle(entry.likedByMe ? Theme.rose : Theme.textDim)
-                        Label("\(entry.commentCount)", systemImage: "bubble.right").foregroundStyle(Theme.textDim)
+                            .foregroundStyle(entry.likedByMe ? Theme.signal : Theme.textMuted)
+                        Label("\(entry.commentCount)", systemImage: "bubble.right").foregroundStyle(Theme.textMuted)
                         Spacer()
                         Text(entry.watchedOn.formatted(.dateTime.month(.abbreviated).day())).foregroundStyle(Theme.textDim)
                     }
@@ -157,7 +157,8 @@ struct ReviewCard: View {
                     PosterView(showId: entry.showId, title: entry.showName, posterPath: entry.posterPath, width: 64)
                 }
             }
-            .padding(14).card()
+            .padding(.vertical, 14)
+            .overlay(alignment: .bottom) { Rule() }
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("reviewCard")
@@ -174,9 +175,8 @@ struct ListCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 PosterFan(snapshots: Array(list.items.prefix(5)))
                 HStack(spacing: 6) {
-                    if let e = list.emoji { Text(e) }
-                    Text(list.name).font(.headline).foregroundStyle(Theme.text).lineLimit(1)
-                    if list.ranked { Image(systemName: "list.number").font(.caption).foregroundStyle(Theme.roseSoft).accessibilityLabel("Ranked") }
+                    Text(list.name).font(Theme.display(19, relativeTo: .headline)).foregroundStyle(Theme.text).lineLimit(1)
+                    if list.ranked { Text("RANKED").font(.system(size: 10, weight: .semibold)).tracking(1).foregroundStyle(Theme.accent) }
                     if !list.isPublic { Image(systemName: "lock.fill").font(.caption).foregroundStyle(Theme.textDim).accessibilityLabel("Private") }
                 }
                 HStack(spacing: 10) {
@@ -187,14 +187,15 @@ struct ListCard: View {
                     Text("\(list.entries.count) drama\(list.entries.count == 1 ? "" : "s")").font(.caption).foregroundStyle(Theme.textDim)
                     Spacer()
                     Label("\(list.likeCount)", systemImage: list.likedByMe ? "heart.fill" : "heart").font(.caption.weight(.semibold))
-                        .foregroundStyle(list.likedByMe ? Theme.rose : Theme.textDim)
+                        .foregroundStyle(list.likedByMe ? Theme.signal : Theme.textMuted)
                     Label("\(list.commentCount)", systemImage: "bubble.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.textDim)
                 }
                 if !list.description.isEmpty {
                     Text(list.description).font(.caption).foregroundStyle(Theme.textDim).lineLimit(2).multilineTextAlignment(.leading)
                 }
             }
-            .padding(14).card()
+            .padding(.vertical, 14)
+            .overlay(alignment: .bottom) { Rule() }
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("listCard")
@@ -209,11 +210,11 @@ struct PosterFan: View {
         HStack(spacing: -width * 0.38) {
             ForEach(Array(snapshots.enumerated()), id: \.offset) { i, s in
                 PosterView(showId: s.showId, title: s.name, posterPath: s.posterPath, width: width)
-                    .shadow(color: .black.opacity(0.45), radius: 4, x: 2)
+                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Theme.canvas, lineWidth: 2))
                     .zIndex(Double(snapshots.count - i))
             }
             if snapshots.isEmpty {
-                RoundedRectangle(cornerRadius: 12).fill(Theme.elevated).frame(width: width, height: width * 1.5)
+                RoundedRectangle(cornerRadius: 3).fill(Theme.surface2).frame(width: width, height: width * 1.5)
                     .overlay(Image(systemName: "rectangle.stack").foregroundStyle(Theme.textDim))
             }
         }
@@ -227,31 +228,32 @@ struct RatingHistogramView: View {
     let histogram: RatingHistogram
     var body: some View {
         let maxCount = max(histogram.counts.max() ?? 0, 1)
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .bottom, spacing: 12) {
-                Image(systemName: "star.fill").font(.caption2).foregroundStyle(Theme.gold)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .bottom, spacing: 14) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(histogram.average.map { String(format: "%.1f", $0) } ?? "–").font(Theme.display(44, relativeTo: .largeTitle)).foregroundStyle(Theme.text).monospacedDigit()
+                    Text("\(histogram.total) rating\(histogram.total == 1 ? "" : "s")").font(.caption).foregroundStyle(Theme.textMuted)
+                }
                 HStack(alignment: .bottom, spacing: 3) {
                     ForEach(0..<10, id: \.self) { i in
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(i >= 8 ? Theme.rose : Theme.roseSoft.opacity(0.55))
-                            .frame(height: max(3, CGFloat(histogram.counts[i]) / CGFloat(maxCount) * 54))
+                        Rectangle()
+                            .fill(Theme.accent)
+                            .frame(height: max(2, CGFloat(histogram.counts[i]) / CGFloat(maxCount) * 52))
                             .frame(maxWidth: .infinity)
                     }
                 }
-                .frame(height: 56, alignment: .bottom)
-                HStack(spacing: 1) { ForEach(0..<5, id: \.self) { _ in Image(systemName: "star.fill") } }.font(.system(size: 7)).foregroundStyle(Theme.gold)
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(histogram.average.map { String(format: "%.1f", $0) } ?? "–").font(Theme.title(28)).foregroundStyle(Theme.text)
-                    Text("\(histogram.total) rating\(histogram.total == 1 ? "" : "s")").font(.caption2).foregroundStyle(Theme.textDim)
-                }
+                .frame(height: 52, alignment: .bottom)
+                .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: 1).offset(y: 3) }
             }
-            HStack(spacing: 14) {
-                Label("\(histogram.watched) watched", systemImage: "eye.fill")
-                Label("\(histogram.likes) likes", systemImage: "heart.fill")
+            HStack {
+                Text("\(histogram.watched) watched").monospacedDigit()
+                Text("\(histogram.likes) likes").monospacedDigit()
+                Spacer()
+                Text("½ → 5 stars")
             }
-            .font(.caption.weight(.semibold)).foregroundStyle(Theme.textDim)
+            .font(.caption).foregroundStyle(Theme.textMuted)
         }
-        .padding(14).card()
+        .padding(.vertical, 6)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Ratings: average \(histogram.average.map { String(format: "%.1f", $0) } ?? "none") from \(histogram.total) members, \(histogram.likes) likes")
         .accessibilityIdentifier("ratingHistogram")
@@ -266,7 +268,7 @@ struct ActivityRow: View {
         HStack(alignment: .top, spacing: 12) {
             NavigationLink(value: Route.user(item.actorId)) { AvatarView(profile: item.actor, size: 34) }.buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 4) {
-                sentence.font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                sentence.font(.system(size: 15)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     StarsView(rating10: item.rating, size: 10)
                     Text(item.createdAt.relative).font(.caption2).foregroundStyle(Theme.textDim)
@@ -277,16 +279,17 @@ struct ActivityRow: View {
                 PosterView(showId: id, title: name, posterPath: item.posterPath, width: 40)
             }
         }
-        .padding(12).card(14)
+        .padding(.vertical, 12)
+        .overlay(alignment: .bottom) { Rule() }
         .contentShape(Rectangle())
     }
 
     private var actorText: Text { Text(item.actor?.username ?? "someone").bold() }
-    private var titleText: Text { Text(item.showName ?? item.targetTitle ?? "").bold().foregroundColor(Theme.roseSoft) }
+    private var titleText: Text { Text(item.showName ?? item.targetTitle ?? "").bold().foregroundColor(Theme.accent) }
     private var subjectText: Text { Text(item.subject?.username ?? "a member").bold() }
 
     private var extraText: Text { Text(verbatim: item.targetTitle.map { " (\($0))" } ?? "") }
-    private var targetText: Text { Text(verbatim: item.targetTitle ?? "").bold().foregroundColor(Theme.roseSoft) }
+    private var targetText: Text { Text(verbatim: item.targetTitle ?? "").bold().foregroundColor(Theme.accent) }
 
     private var sentence: Text {
         switch item.kind {
@@ -329,7 +332,8 @@ struct MemberRow: View {
             .buttonStyle(.plain)
             if profile.id != model.userID { FollowButton(userId: profile.id, compact: true) }
         }
-        .padding(10).card(14)
+        .padding(.vertical, 10)
+        .overlay(alignment: .bottom) { Rule() }
     }
 }
 
@@ -341,10 +345,11 @@ struct FollowButton: View {
         let following = model.followingIDs.contains(userId)
         Button { model.setFollowing(userId, !following) } label: {
             Text(following ? "Following" : "Follow")
-                .font((compact ? Font.caption : .subheadline).weight(.bold))
-                .foregroundStyle(following ? Theme.text : Theme.plumDeep)
+                .font(.system(size: compact ? 13 : 15, weight: .semibold))
+                .foregroundStyle(following ? Theme.text : Theme.onAccent)
                 .padding(.horizontal, compact ? 12 : 22).padding(.vertical, compact ? 6 : 9)
-                .background(following ? AnyShapeStyle(Theme.elevated) : AnyShapeStyle(Theme.rose), in: Capsule())
+                .background(following ? Color.clear : Theme.accent, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(following ? Theme.border : Theme.accent, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("followButton")
@@ -357,13 +362,13 @@ struct SegmentBar<T: Hashable & Identifiable>: View {
     let title: (T) -> String
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 20) {
+            HStack(spacing: 22) {
                 ForEach(items) { item in
                     Button { selection = item } label: {
-                        VStack(spacing: 6) {
-                            Text(title(item)).font(.subheadline.weight(.bold))
-                                .foregroundStyle(selection == item ? Theme.text : Theme.textDim)
-                            Capsule().fill(selection == item ? Theme.rose : .clear).frame(height: 3)
+                        VStack(spacing: 7) {
+                            Text(title(item)).font(.system(size: 15, weight: selection == item ? .semibold : .regular))
+                                .foregroundStyle(selection == item ? Theme.text : Theme.textMuted)
+                            Rectangle().fill(selection == item ? Theme.accent : .clear).frame(height: 2)
                         }
                         .fixedSize()
                     }
@@ -374,5 +379,6 @@ struct SegmentBar<T: Hashable & Identifiable>: View {
             }
             .padding(.horizontal, 16)
         }
+        .overlay(alignment: .bottom) { Rule() }
     }
 }

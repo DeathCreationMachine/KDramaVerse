@@ -92,7 +92,7 @@ struct PersonRow: View {
             Spacer()
             Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textDim)
         }
-        .padding(10).card(14)
+        .padding(.vertical, 10).overlay(alignment: .bottom) { Rule() }
     }
 }
 

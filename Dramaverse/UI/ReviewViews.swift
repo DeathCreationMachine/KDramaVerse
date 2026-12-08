@@ -53,7 +53,7 @@ struct ReviewDetailView: View {
                             HStack(spacing: 6) {
                                 ForEach(e.tags, id: \.self) { t in
                                     Text(t).font(.caption.weight(.semibold)).foregroundStyle(Theme.textDim)
-                                        .padding(.horizontal, 10).padding(.vertical, 5).background(Theme.card, in: Capsule())
+                                        .padding(.horizontal, 10).padding(.vertical, 5).overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Theme.border, lineWidth: 1))
                                 }
                             }
                         }
@@ -144,19 +144,19 @@ struct CommentsSection: View {
                     }
                     .accessibilityLabel("Comment actions")
                 }
-                .padding(10).card(14)
+                .padding(.vertical, 10).overlay(alignment: .bottom) { Rule() }
             }
             if let error { ErrorBanner(message: error) }
             HStack(alignment: .bottom, spacing: 10) {
                 TextField(model.signedIn ? "Add a comment…" : "Sign in to comment", text: $text, axis: .vertical)
                     .lineLimit(1...4)
                     .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 20))
+                    .background(Theme.surface1, in: RoundedRectangle(cornerRadius: 6, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.border, lineWidth: 1))
                     .disabled(!model.signedIn)
                     .onTapGesture { _ = model.requireSignIn() }
                     .accessibilityIdentifier("commentField")
                 Button { Task { await send() } } label: {
-                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 32)).foregroundStyle(Theme.rose)
+                    Text("Post").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.accent).padding(.vertical, 10)
                 }
                 .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || sending)
                 .accessibilityLabel("Post comment")

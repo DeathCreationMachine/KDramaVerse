@@ -19,30 +19,28 @@ struct PaywallView: View {
     var body: some View {
         let store = model.store
         ScrollView {
-            VStack(spacing: 22) {
-                VStack(spacing: 10) {
-                    ZStack {
-                        Circle().fill(Theme.plusGradient).frame(width: 84, height: 84).blur(radius: 24).opacity(0.7)
-                        Image(systemName: "crown.fill").font(.system(size: 44)).foregroundStyle(Theme.plusGradient)
-                    }
-                    Text("KDramaVerse Plus").font(Theme.title(32)).foregroundStyle(Theme.text)
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Plus").eyebrow().foregroundStyle(Theme.accent)
+                    Text("KDramaVerse Plus").font(Theme.display(38, relativeTo: .largeTitle)).foregroundStyle(Theme.text)
                     Text("Support the app and unlock the full K-drama experience.")
-                        .font(.subheadline).foregroundStyle(Theme.textDim).multilineTextAlignment(.center)
+                        .font(Theme.reading(17)).foregroundStyle(Theme.textMuted)
                 }
-                .padding(.top, 28)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 36)
 
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(spacing: 0) {
                     ForEach(perks, id: \.1) { perk in
-                        HStack(alignment: .top, spacing: 14) {
-                            Image(systemName: perk.0).font(.title3).foregroundStyle(Theme.roseSoft).frame(width: 30)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(perk.1).font(.headline).foregroundStyle(Theme.text)
-                                Text(perk.2).font(.footnote).foregroundStyle(Theme.textDim)
-                            }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(perk.1).font(Theme.display(19, relativeTo: .headline)).foregroundStyle(Theme.text)
+                            Text(perk.2).font(.system(size: 14)).foregroundStyle(Theme.textMuted).fixedSize(horizontal: false, vertical: true)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 12)
+                        .overlay(alignment: .bottom) { Rule() }
                     }
                 }
-                .padding(18).card()
+                .overlay(alignment: .top) { Rule() }
 
                 VStack(spacing: 10) {
                     plan(PlusProducts.yearly, title: "Yearly", period: "per year", note: "Best value · save 44%")
@@ -50,8 +48,8 @@ struct PaywallView: View {
                 }
 
                 if model.isPlus {
-                    Label("You're a Plus member", systemImage: "checkmark.seal.fill")
-                        .font(.headline).foregroundStyle(Theme.gold)
+                    Text("You're a Plus member")
+                        .font(Theme.display(20, relativeTo: .headline)).foregroundStyle(Theme.accent)
                     Button("Manage Subscription") {
                         Task {
                             if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
@@ -122,21 +120,20 @@ struct PaywallView: View {
         return Button { selected = id } label: {
             HStack {
                 Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
-                    .font(.title3).foregroundStyle(isSelected ? Theme.rose : Theme.textDim)
+                    .font(.title3).foregroundStyle(isSelected ? Theme.accent : Theme.textMuted)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline).foregroundStyle(Theme.text)
-                    if let note { Text(note).font(.caption.weight(.semibold)).foregroundStyle(Theme.gold) }
+                    Text(title).font(Theme.display(20, relativeTo: .headline)).foregroundStyle(Theme.text)
+                    if let note { Text(note).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent) }
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(price(id)).font(.title3.weight(.bold)).foregroundStyle(Theme.text)
-                    Text(period).font(.caption).foregroundStyle(Theme.textDim)
+                    Text(price(id)).font(Theme.display(24, relativeTo: .title3)).monospacedDigit().foregroundStyle(Theme.text)
+                    Text(period).font(.caption).foregroundStyle(Theme.textMuted)
                 }
             }
             .padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(isSelected ? AnyShapeStyle(Theme.roseGradient) : AnyShapeStyle(Theme.stroke), lineWidth: isSelected ? 2 : 1))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .strokeBorder(isSelected ? Theme.accent : Theme.border, lineWidth: isSelected ? 2 : 1))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("plan_\(title.lowercased())")

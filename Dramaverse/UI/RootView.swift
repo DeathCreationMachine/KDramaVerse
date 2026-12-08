@@ -6,23 +6,23 @@ struct RootView: View {
     var body: some View {
         @Bindable var model = model
         TabView(selection: Binding(get: { model.tab }, set: { model.tab = $0; model.tabChanged(to: $0) })) {
-            Tab("Home", systemImage: "sparkles.tv", value: AppTab.home) {
+            Tab("Home", systemImage: "house", value: AppTab.home) {
                 NavigationStack(path: $model.homePath) { HomeView().routes() }
             }
             Tab("Search", systemImage: "magnifyingglass", value: AppTab.search) {
                 NavigationStack(path: $model.searchPath) { SearchView().routes() }
             }
-            Tab("Log", systemImage: "plus.circle.fill", value: AppTab.log) {
+            Tab("Log", systemImage: "plus.square", value: AppTab.log) {
                 Color.clear
             }
-            Tab("Activity", systemImage: "bolt.heart.fill", value: AppTab.activity) {
+            Tab("Activity", systemImage: "bell", value: AppTab.activity) {
                 NavigationStack(path: $model.activityPath) { ActivityView().routes() }
             }
-            Tab("Profile", systemImage: "person.crop.circle.fill", value: AppTab.profile) {
+            Tab("Profile", systemImage: "person", value: AppTab.profile) {
                 NavigationStack(path: $model.profilePath) { MyProfileView().routes() }
             }
         }
-        .tint(Theme.rose)
+        .tint(Theme.accent)
         .sheet(isPresented: $model.showPaywall) { PaywallView() }
         .sheet(isPresented: $model.showAuth) { AuthView() }
         .sheet(isPresented: $model.showLogPicker) { LogPickerSheet() }

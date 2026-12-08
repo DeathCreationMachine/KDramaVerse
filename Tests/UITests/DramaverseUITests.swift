@@ -40,12 +40,13 @@ final class DramaverseUITests: XCTestCase {
             ("year", true, "yearInReviewScreen", "11_year_in_review"),
             ("boards", true, "communityScreen", "12_boards"),
             ("paywall", false, "paywallScreen", "13_paywall"),
+            ("welcome", false, "authScreen", "14_welcome"),
         ]
         for (scenario, plus, key, name) in shots {
             let app = launch(scenario, plus: plus)
             XCTAssertTrue(element(app, key).waitForExistence(timeout: 25), "\(key) missing in \(name)")
             sleep(2)
-            capture(app, "v2_" + name)
+            capture(app, "v3_" + name)
             app.terminate()
         }
     }

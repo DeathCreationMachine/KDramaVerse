@@ -12,19 +12,18 @@ struct ShareCardView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(hex: "3A1450"), Theme.plumDeep, Color(hex: "0C0412")], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Circle().fill(Theme.rose.opacity(0.35)).frame(width: 700).blur(radius: 120).offset(x: 320, y: -480)
+            Theme.canvas
             VStack(alignment: .leading, spacing: 36) {
                 switch content {
                 case .entry(let e, let author): entry(e, author)
                 case .list(let l): list(l)
                 }
                 Spacer(minLength: 0)
-                HStack(spacing: 14) {
-                    Image(systemName: "moon.stars.fill").font(.system(size: 34)).foregroundStyle(Theme.roseSoft)
-                    Text("KDramaVerse").font(.system(size: 38, weight: .bold, design: .serif)).foregroundStyle(Theme.text)
+                Rectangle().fill(Theme.border).frame(height: 2)
+                HStack(alignment: .center) {
+                    Wordmark(height: 96)
                     Spacer()
-                    Text("Track · Rate · Share").font(.system(size: 26, weight: .semibold)).foregroundStyle(Theme.textDim)
+                    Text("Track · Rate · Share").font(.system(size: 26, weight: .medium)).tracking(1).foregroundStyle(Theme.textMuted)
                 }
             }
             .padding(80)
@@ -37,20 +36,19 @@ struct ShareCardView: View {
             if let img = posters[id] { Image(uiImage: img).resizable().scaledToFill() } else { GeneratedPoster(showId: id, title: title, subtitle: nil) }
         }
         .frame(width: width, height: width * 1.5)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .shadow(color: .black.opacity(0.5), radius: 30, y: 16)
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 
     @ViewBuilder private func entry(_ e: LogEntry, _ author: PublicProfile?) -> some View {
         HStack(alignment: .top, spacing: 48) {
             poster(e.showId, e.showName, width: 380)
             VStack(alignment: .leading, spacing: 20) {
-                Text(e.showName).font(.system(size: 64, weight: .bold, design: .serif)).foregroundStyle(Theme.text).lineLimit(3).minimumScaleFactor(0.6)
-                if let s = e.scopeLabel { Text(s).font(.system(size: 34, weight: .heavy)).foregroundStyle(Theme.roseSoft) }
+                Text(e.showName).font(Theme.display(72)).foregroundStyle(Theme.text).lineLimit(3).minimumScaleFactor(0.6)
+                if let s = e.scopeLabel { Text(s).font(.system(size: 34, weight: .semibold)).foregroundStyle(Theme.accent) }
                 HStack(spacing: 14) {
-                    Text(Stars.text(e.rating)).font(.system(size: 60)).foregroundStyle(Theme.gold)
+                    Text(Stars.text(e.rating)).font(.system(size: 60)).foregroundStyle(Theme.accent)
                     if e.liked { Image(systemName: "heart.fill").font(.system(size: 48)).foregroundStyle(Theme.rose) }
-                    if e.rewatch { Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 40)).foregroundStyle(Theme.lavender) }
+                    if e.rewatch { Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 40)).foregroundStyle(Theme.textMuted) }
                 }
                 Text("Watched \(e.watchedOn.formatted(.dateTime.month(.wide).day().year()))").font(.system(size: 28)).foregroundStyle(Theme.textDim)
                 if let author { Text("by \(author.username)").font(.system(size: 30, weight: .semibold)).foregroundStyle(Theme.text) }
@@ -58,25 +56,25 @@ struct ShareCardView: View {
         }
         if e.hasReview {
             Text(e.containsSpoilers ? "This review contains spoilers. Read it on KDramaVerse." : "“\(e.review)”")
-                .font(.system(size: 40, weight: .regular, design: .serif)).foregroundStyle(Theme.text.opacity(0.95))
+                .font(Theme.reading(42)).foregroundStyle(Theme.text).lineSpacing(6)
                 .lineLimit(9).minimumScaleFactor(0.7)
         }
     }
 
     @ViewBuilder private func list(_ l: CustomList) -> some View {
-        Text(l.ranked ? "RANKED LIST" : "LIST").font(.system(size: 28, weight: .heavy)).kerning(3).foregroundStyle(Theme.gold)
-        Text("\(l.emoji.map { "\($0) " } ?? "")\(l.name)").font(.system(size: 72, weight: .bold, design: .serif)).foregroundStyle(Theme.text).lineLimit(3).minimumScaleFactor(0.6)
+        Text(l.ranked ? "RANKED LIST" : "LIST").font(.system(size: 28, weight: .semibold)).tracking(4).foregroundStyle(Theme.accent)
+        Text(l.name).font(Theme.display(84)).foregroundStyle(Theme.text).lineLimit(3).minimumScaleFactor(0.6)
         if let o = l.owner { Text("by \(o.username) · \(l.entries.count) dramas").font(.system(size: 30, weight: .semibold)).foregroundStyle(Theme.textDim) }
         HStack(spacing: 20) {
             ForEach(Array(l.sortedEntries.prefix(4).enumerated()), id: \.offset) { i, e in
                 VStack(alignment: .leading, spacing: 12) {
                     poster(e.snapshot.showId, e.snapshot.name, width: 210)
-                    if l.ranked { Text("#\(i + 1)").font(.system(size: 34, weight: .heavy)).foregroundStyle(Theme.roseSoft) }
+                    if l.ranked { Text("\(i + 1)").font(Theme.display(48)).monospacedDigit().foregroundStyle(Theme.accent) }
                 }
             }
         }
         if !l.description.isEmpty {
-            Text(l.description).font(.system(size: 34, design: .serif)).foregroundStyle(Theme.text.opacity(0.9)).lineLimit(4)
+            Text(l.description).font(Theme.readingItalic(36)).foregroundStyle(Theme.text).lineLimit(4)
         }
     }
 }

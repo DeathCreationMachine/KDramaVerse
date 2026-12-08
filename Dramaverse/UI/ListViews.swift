@@ -48,7 +48,7 @@ struct ListDetailView: View {
                                 }
                                 Spacer(minLength: 0)
                             }
-                            .padding(10).card(14)
+                            .padding(.vertical, 10).overlay(alignment: .bottom) { Rule() }
                         }
                         .buttonStyle(.plain)
                     }

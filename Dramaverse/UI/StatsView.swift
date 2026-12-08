@@ -33,32 +33,32 @@ struct StatsView: View {
             heroStat("\(s.episodesWatched)", "episodes")
             heroStat(s.averageRating.map { String(format: "%.1f", $0) } ?? "–", "avg rating")
         }
-        .padding(.vertical, 18)
-        .background(LinearGradient(colors: [Theme.rose.opacity(0.35), Theme.card], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.vertical, 14)
+        .overlay(alignment: .top) { Rule() }
+        .overlay(alignment: .bottom) { Rule() }
     }
 
     private func heroStat(_ v: String, _ l: String) -> some View {
-        VStack(spacing: 2) {
-            Text(v).font(Theme.title(30)).foregroundStyle(Theme.text)
-            Text(l).font(.caption).foregroundStyle(Theme.textDim)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(v).font(Theme.display(34, relativeTo: .title)).monospacedDigit().foregroundStyle(Theme.text)
+            Text(l).font(.system(size: 12)).foregroundStyle(Theme.textMuted)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func recap(_ s: WatchStats) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("\(String(s.year)) Recap").font(Theme.title(21)).foregroundStyle(Theme.text)
+                Text("\(String(s.year)) Recap").font(Theme.display(22, relativeTo: .title3)).foregroundStyle(Theme.text)
                 Spacer()
                 PlusTag()
             }
             Chart(s.months) { m in
                 BarMark(x: .value("Month", m.label), y: .value("Episodes", m.episodes))
-                    .foregroundStyle(Theme.roseGradient)
-                    .cornerRadius(4)
+                    .foregroundStyle(Theme.accent)
+                    .cornerRadius(1)
             }
-            .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine().foregroundStyle(Theme.stroke); AxisValueLabel().foregroundStyle(Theme.textDim) } }
+            .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine().foregroundStyle(Theme.border); AxisValueLabel().foregroundStyle(Theme.textDim) } }
             .chartXAxis { AxisMarks { _ in AxisValueLabel().foregroundStyle(Theme.textDim) } }
             .frame(height: 170)
             HStack(spacing: 10) {
@@ -66,34 +66,30 @@ struct StatsView: View {
                 recapFact("clock", String(format: "%.0f h", Double(s.yearMinutes) / 60), "watched this year")
             }
             if let top = s.topShowThisYear {
-                Label("Most watched: \(top)", systemImage: "trophy.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.gold)
+                Text("Most watched: \(top)").font(Theme.readingItalic(16)).foregroundStyle(Theme.accent)
             }
             if let g = s.topGenre {
-                Label("Your top genre: \(g)", systemImage: "heart.text.square.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.roseSoft)
+                Text("Your top genre: \(g)").font(Theme.readingItalic(16)).foregroundStyle(Theme.accent)
             }
         }
         .padding(16).card()
     }
 
     private func recapFact(_ symbol: String, _ v: String, _ l: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: symbol).foregroundStyle(Theme.roseSoft)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(v).font(.headline).foregroundStyle(Theme.text)
-                Text(l).font(.caption2).foregroundStyle(Theme.textDim)
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            Text(v).font(Theme.display(22, relativeTo: .title3)).monospacedDigit().foregroundStyle(Theme.text)
+            Text(l).font(.system(size: 12)).foregroundStyle(Theme.textMuted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10).background(Theme.elevated.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
     }
 
-    private static let genreColors: [Color] = [Theme.rose, Theme.gold, Theme.lavender, Color(hex: "7EE3C4"), Color(hex: "7CC8FF"), Color(hex: "FF8A6B"), Theme.roseSoft]
+    private static let genreColors: [Color] = [Theme.accent, Theme.signal, Theme.text, Color(hex: "8FB5A3"), Color(hex: "7F9CC9"), Theme.textMuted, Theme.border]
 
     private func genres(_ s: WatchStats) -> some View {
         let top = Array(s.genres.prefix(6))
         let total = max(top.reduce(0) { $0 + $1.minutes }, 1)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Genre Breakdown").font(Theme.title(21)).foregroundStyle(Theme.text)
+            Text("Genre Breakdown").font(Theme.display(22, relativeTo: .title3)).foregroundStyle(Theme.text)
             HStack(spacing: 16) {
                 Chart(Array(top.enumerated()), id: \.element.genre) { i, g in
                     SectorMark(angle: .value("Minutes", g.minutes), innerRadius: .ratio(0.58), angularInset: 2)
@@ -124,7 +120,7 @@ struct StatsView: View {
                     .foregroundStyle(Theme.gold.gradient)
                     .cornerRadius(4)
             }
-            .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine().foregroundStyle(Theme.stroke); AxisValueLabel().foregroundStyle(Theme.textDim) } }
+            .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine().foregroundStyle(Theme.border); AxisValueLabel().foregroundStyle(Theme.textDim) } }
             .chartXAxis { AxisMarks { _ in AxisValueLabel().foregroundStyle(Theme.textDim) } }
             .frame(height: 150)
         }
@@ -147,7 +143,7 @@ struct StatsView: View {
 
     private var lockOverlay: some View {
         VStack(spacing: 12) {
-            Image(systemName: "lock.fill").font(.largeTitle).foregroundStyle(Theme.plusGradient)
+            Image(systemName: "lock").font(.title).foregroundStyle(Theme.accent)
             Text("Extended stats are a Plus feature").font(Theme.title(20)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
             Text("See your yearly recap, genre breakdown and rating charts.").font(.subheadline).foregroundStyle(Theme.textDim).multilineTextAlignment(.center)
             Button("Unlock with KDramaVerse Plus") { model.showPaywall = true }.buttonStyle(PrimaryButtonStyle()).padding(.horizontal, 30)

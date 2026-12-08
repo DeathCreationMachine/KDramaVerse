@@ -17,7 +17,7 @@ struct DramaDetailView: View {
     var body: some View {
         ScrollView {
             if let d = detail {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 30) {
                     header(d)
                     actions(d)
                     if let next = d.nextEpisodeToAir { nextEpisode(next) }
@@ -46,7 +46,7 @@ struct DramaDetailView: View {
         .toolbar {
             if let d = detail {
                 ToolbarItem(placement: .primaryAction) {
-                    Button { model.openLog(d.snapshot) } label: { Image(systemName: "plus.circle.fill") }
+                    Button { model.openLog(d.snapshot) } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Log or review").accessibilityIdentifier("logButton")
                 }
             }
@@ -57,32 +57,17 @@ struct DramaDetailView: View {
     // MARK: Sections
 
     private func header(_ d: DramaDetail) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            Group {
-                if let url = TMDBImage.url(d.backdropPath, size: "w780") {
-                    AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { GeneratedPoster(showId: d.id + 3, title: "", subtitle: nil) }
-                } else {
-                    GeneratedPoster(showId: d.id + 3, title: "", subtitle: nil)
-                }
+        HStack(alignment: .top, spacing: 18) {
+            PosterView(showId: d.id, title: d.name, subtitle: d.originalName, posterPath: d.posterPath, width: 150)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(metaLine(d)).eyebrow().fixedSize(horizontal: false, vertical: true)
+                Text(d.name).font(Theme.display(32, relativeTo: .largeTitle)).foregroundStyle(Theme.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let o = d.originalName, o != d.name { Text(o).font(Theme.displayItalic(19)).foregroundStyle(Theme.accent) }
+                if let v = d.voteAverage, v > 0 { RatingBadge(value: v, label: "TMDB").padding(.top, 2) }
             }
-            .frame(height: 230).frame(maxWidth: .infinity).clipped()
-            .overlay(LinearGradient(colors: [.clear, Theme.plumDeep], startPoint: .top, endPoint: .bottom))
-
-            HStack(alignment: .bottom, spacing: 16) {
-                PosterView(showId: d.id, title: d.name, subtitle: d.originalName, posterPath: d.posterPath, width: 110)
-                    .shadow(color: .black.opacity(0.5), radius: 12, y: 6)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(d.name).font(Theme.title(26)).foregroundStyle(Theme.text).lineLimit(3).minimumScaleFactor(0.7)
-                    if let o = d.originalName, o != d.name { Text(o).font(.headline).foregroundStyle(Theme.roseSoft) }
-                    Text(metaLine(d)).font(.caption).foregroundStyle(Theme.textDim)
-                    if let v = d.voteAverage, v > 0 { RatingBadge(value: v, label: "TMDB") }
-                }
-                .padding(.bottom, 4)
-            }
-            .padding(.horizontal, 16)
-            .offset(y: 50)
         }
-        .padding(.bottom, 50)
+        .padding(.horizontal, 16).padding(.top, 12)
     }
 
     private func metaLine(_ d: DramaDetail) -> String {
@@ -99,78 +84,75 @@ struct DramaDetailView: View {
         let current = model.status(for: d.id)
         let rating = model.ratings[d.id]
         let watched = current == .completed || model.diary.contains { $0.showId == d.id && $0.episodeNumber == nil }
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 16) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(d.genres) { g in
-                        NavigationLink(value: Route.genre(g.id, g.name)) {
-                            Text(g.name).font(.caption.weight(.semibold)).foregroundStyle(Theme.textDim).padding(.horizontal, 10).padding(.vertical, 5).background(Theme.card, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
+                        NavigationLink(value: Route.genre(g.id, g.name)) { Text(g.name) }.buttonStyle(ChipStyle(selected: false))
                     }
                     ForEach(d.networks ?? []) { n in
-                        NavigationLink(value: Route.network(n.id, n.name)) {
-                            Label(n.name, systemImage: "tv").font(.caption.weight(.semibold)).foregroundStyle(Theme.roseSoft).padding(.horizontal, 10).padding(.vertical, 5).background(Theme.card, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
+                        NavigationLink(value: Route.network(n.id, n.name)) { Text(n.name) }.buttonStyle(ChipStyle(selected: false))
                     }
                 }
             }
-            VStack(spacing: 14) {
+            VStack(spacing: 0) {
+                Rule()
                 HStack(spacing: 0) {
-                    actionButton(watched ? "eye.fill" : "eye", watched ? "Watched" : "Watch", watched ? Theme.lavender : Theme.textDim, id: "watchedButton") {
+                    actionButton(watched ? "eye.fill" : "eye", watched ? "Watched" : "Watch", watched ? Theme.accent : Theme.textMuted, id: "watchedButton") {
                         model.setStatus(watched ? nil : .completed, d.snapshot)
                     }
-                    actionButton(rating?.liked == true ? "heart.fill" : "heart", "Like", rating?.liked == true ? Theme.rose : Theme.textDim, id: "likeDrama") {
+                    actionButton(rating?.liked == true ? "heart.fill" : "heart", "Like", rating?.liked == true ? Theme.signal : Theme.textMuted, id: "likeDrama") {
                         model.setRating(d.snapshot, rating: rating?.rating, liked: !(rating?.liked ?? false))
                     }
-                    actionButton(current == .planToWatch ? "bookmark.fill" : "bookmark", "Watchlist", current == .planToWatch ? Theme.gold : Theme.textDim, id: "watchlistButton") {
+                    actionButton(current == .planToWatch ? "bookmark.fill" : "bookmark", "Watchlist", current == .planToWatch ? Theme.accent : Theme.textMuted, id: "watchlistButton") {
                         model.setStatus(current == .planToWatch ? nil : .planToWatch, d.snapshot)
                     }
                 }
-                Divider().overlay(Theme.stroke)
-                VStack(spacing: 6) {
-                    Text(rating?.rating == nil ? "Rate" : "Rated").font(.caption.weight(.semibold)).foregroundStyle(Theme.textDim)
+                .padding(.vertical, 14)
+                Rule()
+                VStack(spacing: 8) {
+                    Text(rating?.rating == nil ? "Rate" : "Rated").eyebrow()
                     StarPicker(rating10: Binding(get: { model.ratings[d.id]?.rating },
                                                  set: { model.setRating(d.snapshot, rating: $0, liked: model.ratings[d.id]?.liked ?? false) }),
                                starSize: 30)
                 }
-                Divider().overlay(Theme.stroke)
-                HStack(spacing: 10) {
-                    Button { model.openLog(d.snapshot) } label: {
-                        Label("Review or log", systemImage: "square.and.pencil").font(.subheadline.weight(.bold))
-                    }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                Rule()
+            }
+            HStack(spacing: 10) {
+                Button { model.openLog(d.snapshot) } label: { Text("Review or log") }
                     .buttonStyle(PrimaryButtonStyle())
                     .accessibilityIdentifier("reviewOrLog")
-                    Menu {
-                        ForEach(WatchStatus.allCases) { s in
-                            Button { model.setStatus(s, d.snapshot) } label: { Label(s.title, systemImage: current == s ? "checkmark" : s.symbol) }
-                        }
-                        if current != nil {
-                            Divider()
-                            Button(role: .destructive) { model.setStatus(nil, d.snapshot) } label: { Label("Clear status", systemImage: "trash") }
-                        }
-                    } label: {
-                        Image(systemName: current?.symbol ?? "play.tv").font(.headline).foregroundStyle(Theme.text)
-                            .frame(width: 46, height: 46).background(Theme.elevated, in: Circle())
+                Menu {
+                    ForEach(WatchStatus.allCases) { s in
+                        Button { model.setStatus(s, d.snapshot) } label: { Label(s.title, systemImage: current == s ? "checkmark" : s.symbol) }
                     }
-                    .accessibilityLabel(current.map { "Status: \($0.title)" } ?? "Track status")
-                    .accessibilityIdentifier("statusMenu")
-                    Menu {
-                        Button { model.newList(with: d.snapshot) } label: { Label("New list…", systemImage: "plus") }
-                        ForEach(model.lists) { list in
-                            Button("\(list.emoji ?? "📁") \(list.name)") {
-                                model.run { try await model.backend.addToList(id: list.id, snapshot: d.snapshot); await model.reloadLists(); model.revision += 1 }
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "text.badge.plus").font(.headline).foregroundStyle(Theme.text)
-                            .frame(width: 46, height: 46).background(Theme.elevated, in: Circle())
+                    if current != nil {
+                        Divider()
+                        Button(role: .destructive) { model.setStatus(nil, d.snapshot) } label: { Label("Clear status", systemImage: "trash") }
                     }
-                    .accessibilityLabel("Add to list")
+                } label: {
+                    Image(systemName: current?.symbol ?? "play.tv").font(.system(size: 17)).foregroundStyle(Theme.text)
+                        .frame(width: 48, height: 48)
+                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.border, lineWidth: 1))
                 }
+                .accessibilityLabel(current.map { "Status: \($0.title)" } ?? "Track status")
+                .accessibilityIdentifier("statusMenu")
+                Menu {
+                    Button { model.newList(with: d.snapshot) } label: { Label("New list…", systemImage: "plus") }
+                    ForEach(model.lists) { list in
+                        Button(list.emoji.map { "\($0) \(list.name)" } ?? list.name) {
+                            model.run { try await model.backend.addToList(id: list.id, snapshot: d.snapshot); await model.reloadLists(); model.revision += 1 }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "text.badge.plus").font(.system(size: 17)).foregroundStyle(Theme.text)
+                        .frame(width: 48, height: 48)
+                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.border, lineWidth: 1))
+                }
+                .accessibilityLabel("Add to list")
             }
-            .padding(14).card()
         }
         .padding(.horizontal, 16)
     }
@@ -178,8 +160,8 @@ struct DramaDetailView: View {
     private func actionButton(_ symbol: String, _ title: String, _ color: Color, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 26)).foregroundStyle(color)
-                Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.textDim)
+                Image(systemName: symbol).font(.system(size: 24)).foregroundStyle(color)
+                Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.textMuted)
             }
             .frame(maxWidth: .infinity)
         }
@@ -196,21 +178,23 @@ struct DramaDetailView: View {
     }
 
     private func nextEpisode(_ e: Episode) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "bell.badge.fill").font(.title2).foregroundStyle(Theme.rose)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Next: Episode \(e.episodeNumber)").font(.headline).foregroundStyle(Theme.text)
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Next episode").eyebrow().foregroundStyle(Theme.accent)
+                Text("Episode \(e.episodeNumber)").font(Theme.display(20, relativeTo: .headline)).foregroundStyle(Theme.text)
                 Text(e.airDateValue.map { "Airs \($0.formatted(.dateTime.weekday(.wide).month().day()))" } ?? "Air date TBA")
-                    .font(.subheadline).foregroundStyle(Theme.textDim)
+                    .font(.subheadline).foregroundStyle(Theme.textMuted)
             }
             Spacer()
             if model.status(for: showId) == .watching {
-                Label("Alerts on", systemImage: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Theme.gold)
+                Text("Alerts on").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
             } else {
-                Text("Add to Watching for alerts").font(.caption2).foregroundStyle(Theme.textDim).multilineTextAlignment(.trailing).frame(width: 90)
+                Text("Add to Watching for alerts").font(.caption).foregroundStyle(Theme.textMuted).multilineTextAlignment(.trailing).frame(width: 110)
             }
         }
-        .padding(14).card()
+        .padding(.vertical, 12)
+        .overlay(alignment: .top) { Rule() }
+        .overlay(alignment: .bottom) { Rule() }
         .padding(.horizontal, 16)
     }
 
@@ -218,7 +202,7 @@ struct DramaDetailView: View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: "Story")
             Text(d.overview.isEmpty ? "No synopsis yet." : d.overview)
-                .font(.body).foregroundStyle(Theme.text.opacity(0.9)).lineLimit(expanded ? nil : 4)
+                .font(Theme.reading(18)).foregroundStyle(Theme.text).lineSpacing(4).lineLimit(expanded ? nil : 4)
                 .onTapGesture { withAnimation { expanded.toggle() } }
         }
         .padding(.horizontal, 16)
@@ -235,13 +219,13 @@ struct DramaDetailView: View {
                             VStack(spacing: 6) {
                                 Group {
                                     if let url = TMDBImage.url(c.profilePath, size: "w185") {
-                                        AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Theme.elevated }
+                                        AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Theme.surface2 }
                                     } else {
-                                        ZStack { Theme.elevated; Text(String(c.name.prefix(1))).font(Theme.title(24)).foregroundStyle(Theme.roseSoft) }
+                                        ZStack { Theme.surface2; Text(String(c.name.prefix(1))).font(Theme.display(24)).foregroundStyle(Theme.accent) }
                                     }
                                 }
                                 .frame(width: 70, height: 70).clipShape(Circle())
-                                Text(c.name).font(.caption.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
+                                Text(c.name).font(Theme.reading(13)).foregroundStyle(Theme.text).lineLimit(1)
                                 if let ch = c.character { Text(ch).font(.caption2).foregroundStyle(Theme.textDim).lineLimit(1) }
                             }
                             .frame(width: 84)
@@ -260,33 +244,33 @@ struct DramaDetailView: View {
         let watchedCount = eps.filter { model.isWatched($0, showId: d.id) }.count
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Episodes").font(Theme.title(21)).foregroundStyle(Theme.text)
+                Text("Episodes").font(Theme.display(22, relativeTo: .title3)).foregroundStyle(Theme.text)
                 Spacer()
                 if d.realSeasons.count > 1 {
                     Picker("Season", selection: $seasonNumber) {
                         ForEach(d.realSeasons) { s in Text(s.name).tag(s.seasonNumber) }
                     }
-                    .tint(Theme.roseSoft)
+                    .tint(Theme.accent)
                 }
             }
             if !eps.isEmpty {
                 HStack {
-                    ProgressView(value: Double(watchedCount), total: Double(max(eps.count, 1))).tint(Theme.rose)
+                    ProgressView(value: Double(watchedCount), total: Double(max(eps.count, 1))).tint(Theme.accent)
                     Text("\(watchedCount)/\(eps.count)").font(.caption.monospacedDigit()).foregroundStyle(Theme.textDim)
                 }
                 let aired = eps.filter(\.hasAired)
                 if !aired.isEmpty, aired.contains(where: { !model.isWatched($0, showId: d.id) }) {
                     Button("Mark all aired episodes watched") { model.toggleWatched(aired, snapshot: d.snapshot, watched: true) }
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.roseSoft)
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
                 }
             }
             VStack(spacing: 0) {
                 ForEach(eps) { e in
                     episodeRow(e, d)
-                    if e.id != eps.last?.id { Divider().overlay(Theme.stroke) }
+                    Rule()
                 }
             }
-            .card()
+            .overlay(alignment: .top) { Rule() }
         }
         .padding(.horizontal, 16)
         .task(id: seasonNumber) {
@@ -297,10 +281,10 @@ struct DramaDetailView: View {
     private func episodeRow(_ e: Episode, _ d: DramaDetail) -> some View {
         let watched = model.isWatched(e, showId: d.id)
         return HStack(spacing: 12) {
-            Text("\(e.episodeNumber)").font(.headline.monospacedDigit()).foregroundStyle(Theme.roseSoft).frame(width: 28)
+            Text("\(e.episodeNumber)").font(Theme.display(20, relativeTo: .headline)).monospacedDigit().foregroundStyle(Theme.accent).frame(width: 30)
             VStack(alignment: .leading, spacing: 2) {
-                Text(e.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
-                Text(airText(e)).font(.caption).foregroundStyle(e.hasAired ? Theme.textDim : Theme.gold)
+                Text(e.name).font(Theme.reading(16)).foregroundStyle(Theme.text).lineLimit(1)
+                Text(airText(e)).font(.caption).foregroundStyle(e.hasAired ? Theme.textMuted : Theme.accent)
             }
             Spacer()
             if e.hasAired {
@@ -312,13 +296,13 @@ struct DramaDetailView: View {
             }
             Button { model.toggleWatched([e], snapshot: d.snapshot, watched: !watched) } label: {
                 Image(systemName: watched ? "checkmark.circle.fill" : "circle")
-                    .font(.title2).foregroundStyle(watched ? Theme.rose : Theme.textDim)
+                    .font(.title2).foregroundStyle(watched ? Theme.accent : Theme.textMuted)
             }
             .disabled(!e.hasAired && !watched)
             .opacity(!e.hasAired && !watched ? 0.35 : 1)
             .accessibilityLabel(watched ? "Mark episode \(e.episodeNumber) unwatched" : "Mark episode \(e.episodeNumber) watched")
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
+        .padding(.vertical, 10)
     }
 
     private func airText(_ e: Episode) -> String {
@@ -338,7 +322,7 @@ struct DramaDetailView: View {
                                 VStack(spacing: 4) {
                                     AvatarView(profile: e.author, size: 40)
                                     StarsView(rating10: e.rating, size: 9)
-                                    if e.liked { Image(systemName: "heart.fill").font(.system(size: 9)).foregroundStyle(Theme.rose) }
+                                    if e.liked { Image(systemName: "heart.fill").font(.system(size: 9)).foregroundStyle(Theme.signal) }
                                 }
                             }
                             .buttonStyle(.plain)

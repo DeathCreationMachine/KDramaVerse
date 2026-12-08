@@ -7,12 +7,14 @@ struct DramaverseApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
 
+    init() { Theme.configureAppearance() }
+
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(model)
                 .preferredColorScheme(.dark)
-                .tint(Theme.rose)
+                .tint(Theme.accent)
                 .task {
                     AppDelegate.model = model
                     await model.boot()

@@ -202,6 +202,7 @@ final class AppModel {
         case "stats": tab = .profile; profilePath.append(Route.stats)
         case "year": tab = .profile; profilePath.append(Route.yearInReview)
         case "paywall": showPaywall = true
+        case "welcome": showAuth = true
         default: break
         }
     }

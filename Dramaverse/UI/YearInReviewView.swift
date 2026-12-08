@@ -8,7 +8,7 @@ struct YearInReviewView: View {
     var body: some View {
         let s = model.stats
         ScrollView {
-            VStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 28) {
                 hero(s)
                 Group {
                     highlights(s)
@@ -29,75 +29,76 @@ struct YearInReviewView: View {
     }
 
     private func hero(_ s: WatchStats) -> some View {
-        VStack(spacing: 8) {
-            Text(String(s.year)).font(.system(size: 64, weight: .heavy, design: .serif)).foregroundStyle(Theme.plusGradient)
-            Text("Your year in K-dramas").font(Theme.title(22)).foregroundStyle(Theme.text)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Your year in K-dramas").eyebrow().foregroundStyle(Theme.accent)
+            Text(String(s.year)).font(Theme.display(96, relativeTo: .largeTitle)).monospacedDigit().foregroundStyle(Theme.text)
+                .minimumScaleFactor(0.6).lineLimit(1)
             HStack(spacing: 0) {
                 heroStat("\(s.yearDramas)", "dramas")
                 heroStat("\(s.yearLogs)", "diary entries")
                 heroStat(String(format: "%.0f", Double(s.yearMinutes) / 60), "hours")
             }
-            .padding(.top, 6)
+            .padding(.vertical, 14).padding(.top, 8)
+            .overlay(alignment: .top) { Rule().padding(.top, 8) }
         }
-        .padding(.vertical, 22).frame(maxWidth: .infinity)
-        .background(LinearGradient(colors: [Theme.rose.opacity(0.4), Theme.lavender.opacity(0.25), Theme.card], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func heroStat(_ v: String, _ l: String) -> some View {
-        VStack(spacing: 2) {
-            Text(v).font(Theme.title(28)).foregroundStyle(Theme.text)
-            Text(l).font(.caption).foregroundStyle(Theme.textDim)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(v).font(Theme.display(34, relativeTo: .title)).monospacedDigit().foregroundStyle(Theme.text)
+            Text(l).font(.system(size: 12)).foregroundStyle(Theme.textMuted)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func highlights(_ s: WatchStats) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-            fact("text.quote", "\(s.yearReviews)", "reviews written")
-            fact("heart.fill", "\(s.yearLikes)", "dramas & episodes liked")
-            fact("arrow.triangle.2.circlepath", "\(s.yearRewatches)", "rewatches")
-            fact("flame.fill", "\(s.longestStreak) day\(s.longestStreak == 1 ? "" : "s")", "longest streak")
-            fact("star.fill", s.yearAverage.map { String(format: "%.1f★", $0) } ?? "–", "average rating")
-            fact("calendar", s.busiestWeekday ?? "–", "favorite day to watch")
+        VStack(spacing: 0) {
+            fact("\(s.yearReviews)", "reviews written")
+            fact("\(s.yearLikes)", "dramas and episodes liked")
+            fact("\(s.yearRewatches)", "rewatches")
+            fact("\(s.longestStreak) day\(s.longestStreak == 1 ? "" : "s")", "longest streak")
+            fact(s.yearAverage.map { String(format: "%.1f★", $0) } ?? "–", "average rating")
+            fact(s.busiestWeekday ?? "–", "favorite day to watch")
         }
+        .overlay(alignment: .top) { Rule() }
     }
 
-    private func fact(_ symbol: String, _ v: String, _ l: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: symbol).foregroundStyle(Theme.roseSoft)
-            Text(v).font(Theme.title(22)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
-            Text(l).font(.caption).foregroundStyle(Theme.textDim)
+    private func fact(_ v: String, _ l: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(l).font(Theme.reading(17)).foregroundStyle(Theme.text)
+            Spacer()
+            Text(v).font(Theme.display(22, relativeTo: .title3)).monospacedDigit().foregroundStyle(Theme.accent)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14).card()
+        .padding(.vertical, 11)
+        .overlay(alignment: .bottom) { Rule() }
     }
 
     private func byMonth(_ s: WatchStats) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Diary by month").font(Theme.title(20)).foregroundStyle(Theme.text)
+            Text("Diary by month").font(Theme.display(22, relativeTo: .title3)).foregroundStyle(Theme.text)
             Chart(s.diaryMonths.map { m in MonthBucket(month: m.month, episodes: m.episodes + s.months[m.month - 1].episodes, minutes: 0) }) { m in
                 BarMark(x: .value("Month", m.label), y: .value("Entries", m.episodes))
-                    .foregroundStyle(Theme.roseGradient).cornerRadius(4)
+                    .foregroundStyle(Theme.accent).cornerRadius(1)
             }
-            .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine().foregroundStyle(Theme.stroke); AxisValueLabel().foregroundStyle(Theme.textDim) } }
+            .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine().foregroundStyle(Theme.border); AxisValueLabel().foregroundStyle(Theme.textDim) } }
             .chartXAxis { AxisMarks { _ in AxisValueLabel().foregroundStyle(Theme.textDim) } }
             .frame(height: 160)
-            Text("Diary entries plus tracked episodes.").font(.caption2).foregroundStyle(Theme.textDim)
+            Text("Diary entries plus tracked episodes.").font(.caption).foregroundStyle(Theme.textDim)
         }
-        .padding(16).card()
+        .padding(.vertical, 6)
     }
 
     private func topRated(_ s: WatchStats) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Highest rated this year").font(Theme.title(20)).foregroundStyle(Theme.text)
+            Text("Highest rated this year").font(Theme.display(22, relativeTo: .title3)).foregroundStyle(Theme.text)
             if s.highestRated.isEmpty { Text("Rate the dramas you log to build this list.").font(.subheadline).foregroundStyle(Theme.textDim) }
             ForEach(Array(s.highestRated.enumerated()), id: \.element.id) { i, r in
                 NavigationLink(value: Route.drama(r.showId)) {
                     HStack(spacing: 12) {
-                        Text("\(i + 1)").font(Theme.title(20)).foregroundStyle(Theme.roseSoft).frame(width: 24)
+                        Text("\(i + 1)").font(Theme.display(24)).monospacedDigit().foregroundStyle(Theme.accent).frame(width: 28)
                         PosterView(showId: r.showId, title: r.name, posterPath: nil, width: 34)
-                        Text(r.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
+                        Text(r.name).font(Theme.reading(17)).foregroundStyle(Theme.text).lineLimit(1)
                         Spacer()
                         StarsView(rating10: r.rating, size: 11)
                     }
@@ -105,43 +106,43 @@ struct YearInReviewView: View {
                 .buttonStyle(.plain)
             }
             if let top = s.topShowThisYear {
-                Label("Most watched: \(top)", systemImage: "trophy.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.gold)
+                Text("Most watched: \(top)").font(Theme.readingItalic(16)).foregroundStyle(Theme.accent)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16).card()
+        .padding(.vertical, 6)
     }
 
     private func tagsAndDays(_ s: WatchStats) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Your vibe").font(Theme.title(20)).foregroundStyle(Theme.text)
+            Text("Your vibe").font(Theme.display(22, relativeTo: .title3)).foregroundStyle(Theme.text)
             if s.topTags.isEmpty {
                 Text("Add tags when you log to see your top moods.").font(.subheadline).foregroundStyle(Theme.textDim)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(s.topTags) { t in
-                            Text("\(t.tag) · \(t.count)").font(.caption.weight(.semibold)).foregroundStyle(Theme.text)
-                                .padding(.horizontal, 10).padding(.vertical, 6).background(Theme.elevated, in: Capsule())
+                            Text("\(t.tag) · \(t.count)").font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(Theme.text)
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Theme.border, lineWidth: 1))
                         }
                     }
                 }
             }
-            if let g = s.topGenre { Label("Top genre: \(g)", systemImage: "heart.text.square.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.roseSoft) }
+            if let g = s.topGenre { Text("Top genre: \(g)").font(Theme.readingItalic(16)).foregroundStyle(Theme.accent) }
             Chart(s.weekdays) { d in
-                BarMark(x: .value("Day", d.label), y: .value("Entries", d.count)).foregroundStyle(Theme.lavender.gradient).cornerRadius(4)
+                BarMark(x: .value("Day", d.label), y: .value("Entries", d.count)).foregroundStyle(Theme.accent).cornerRadius(1)
             }
             .chartYAxis(.hidden)
             .chartXAxis { AxisMarks { _ in AxisValueLabel().foregroundStyle(Theme.textDim) } }
             .frame(height: 110)
         }
-        .padding(16).card()
+        .padding(.vertical, 6)
     }
 
     private var lock: some View {
         VStack(spacing: 12) {
-            Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(Theme.plusGradient)
-            Text("Year in Review is a Plus feature").font(Theme.title(20)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
+            Text("Year in Review is a Plus feature").font(Theme.display(24, relativeTo: .title2)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
             Text("Your highest rated dramas, longest streak, top tags and month-by-month diary.").font(.subheadline).foregroundStyle(Theme.textDim).multilineTextAlignment(.center)
             Button("Unlock with KDramaVerse Plus") { model.showPaywall = true }.buttonStyle(PrimaryButtonStyle()).padding(.horizontal, 30)
                 .accessibilityIdentifier("unlockYearInReview")

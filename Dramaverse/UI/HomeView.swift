@@ -8,7 +8,7 @@ struct HomeView: View {
         @Bindable var model = model
         VStack(spacing: 0) {
             SegmentBar(items: HomeSegment.allCases, selection: $model.homeSegment) { $0.title }
-                .padding(.vertical, 8)
+                .padding(.top, 8)
             switch model.homeSegment {
             case .dramas: HomeDramas().accessibilityIdentifier("discoverScreen")
             case .reviews: PopularReviewsFeed()
@@ -18,8 +18,8 @@ struct HomeView: View {
         }
         .safeAreaInset(edge: .bottom) { BannerSlot().frame(maxWidth: .infinity) }
         .screenBackground()
-        .navigationTitle("KDramaVerse")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .principal) { Wordmark(height: 30) } }
     }
 }
 
@@ -31,7 +31,7 @@ struct HomeDramas: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 26) {
+            LazyVStack(alignment: .leading, spacing: 32) {
                 if !model.catalog.isLive { DemoCatalogNotice() }
                 if let loadError { ErrorBanner(message: loadError) }
                 if let hero = sections[.trending]?.first { HeroCard(drama: hero) }
@@ -57,8 +57,8 @@ struct HomeDramas: View {
                     ForEach(friends) { t in
                         VStack(alignment: .leading, spacing: 4) {
                             PosterLink(snapshot: t.snapshot, width: 100, caption: true)
-                            Label("\(t.friends) friend\(t.friends == 1 ? "" : "s")", systemImage: "person.2.fill")
-                                .font(.caption2.weight(.semibold)).foregroundStyle(Theme.roseSoft)
+                            Text("Seen by \(t.friends) friend\(t.friends == 1 ? "" : "s")")
+                                .font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.accent)
                         }
                     }
                 }
@@ -86,24 +86,24 @@ struct DramaShelf: View {
     let items: [Drama]
     var badge: String? = nil
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: title)
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 12) {
+                LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(items) { d in
                         NavigationLink(value: Route.drama(d.id)) {
                             VStack(alignment: .leading, spacing: 6) {
-                                PosterView(showId: d.id, title: d.name, subtitle: d.originalName, posterPath: d.posterPath, width: 110)
+                                PosterView(showId: d.id, title: d.name, subtitle: d.originalName, posterPath: d.posterPath, width: 118)
                                     .overlay(alignment: .topLeading) {
                                         if let badge {
-                                            Text(badge).font(.system(size: 9, weight: .heavy)).foregroundStyle(Theme.plumDeep)
-                                                .padding(.horizontal, 6).padding(.vertical, 3).background(Theme.gold, in: Capsule()).padding(6)
+                                            Text(badge).font(.system(size: 9, weight: .bold)).tracking(0.8).foregroundStyle(Theme.onAccent)
+                                                .padding(.horizontal, 5).padding(.vertical, 3).background(Theme.accent, in: RoundedRectangle(cornerRadius: 2)).padding(6)
                                         }
                                     }
-                                Text(d.name).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
-                                if let y = d.year { Text(y).font(.caption).foregroundStyle(Theme.textDim) }
+                                Text(d.name).font(Theme.reading(15)).foregroundStyle(Theme.text).lineLimit(1)
+                                if let y = d.year { Text(y).font(.system(size: 12)).monospacedDigit().foregroundStyle(Theme.textMuted) }
                             }
-                            .frame(width: 110)
+                            .frame(width: 118, alignment: .leading)
                         }
                         .buttonStyle(.plain)
                     }
@@ -119,7 +119,7 @@ struct BrowseChips: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Browse by")
-            Text("GENRE").font(.caption2.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+            Text("Genre").eyebrow()
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(TMDBGenres.browsable) { g in
@@ -127,7 +127,7 @@ struct BrowseChips: View {
                     }
                 }
             }
-            Text("NETWORK").font(.caption2.weight(.heavy)).kerning(1).foregroundStyle(Theme.textDim)
+            Text("Network").eyebrow()
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(model.catalog.networks) { n in
@@ -136,9 +136,9 @@ struct BrowseChips: View {
                 }
             }
             Button { model.tab = .search; model.tabChanged(to: .search) } label: {
-                Label("Find dramas by actor", systemImage: "person.crop.rectangle.stack").font(.subheadline.weight(.semibold))
+                Text("Find dramas by actor →").font(.system(size: 15, weight: .medium))
             }
-            .foregroundStyle(Theme.roseSoft)
+            .foregroundStyle(Theme.accent)
         }
     }
 }
@@ -181,34 +181,22 @@ struct PopularListsFeed: View {
     }
 }
 
+/// Lead story: the poster is the hero, set left with an editorial text column.
 struct HeroCard: View {
     let drama: Drama
     var body: some View {
         NavigationLink(value: Route.drama(drama.id)) {
-            ZStack(alignment: .bottomLeading) {
-                Group {
-                    if let url = TMDBImage.url(drama.backdropPath, size: "w780") {
-                        AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { GeneratedPoster(showId: drama.id + 3, title: "", subtitle: nil) }
-                    } else {
-                        GeneratedPoster(showId: drama.id + 3, title: "", subtitle: nil)
-                    }
+            HStack(alignment: .top, spacing: 18) {
+                PosterView(showId: drama.id, title: drama.name, subtitle: drama.originalName, posterPath: drama.posterPath, width: 176)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("No. 1 this week").eyebrow().foregroundStyle(Theme.accent)
+                    Text(drama.name).font(Theme.display(30, relativeTo: .largeTitle)).foregroundStyle(Theme.text)
+                        .lineLimit(4).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+                    if let o = drama.originalName { Text(o).font(Theme.displayItalic(17)).foregroundStyle(Theme.textMuted) }
+                    Text(drama.overview).font(Theme.reading(15)).foregroundStyle(Theme.text).lineSpacing(2).lineLimit(5)
+                        .padding(.top, 2)
                 }
-                .frame(height: 210).clipped()
-                LinearGradient(colors: [.clear, Theme.plumDeep.opacity(0.95)], startPoint: .center, endPoint: .bottom)
-                HStack(alignment: .bottom, spacing: 14) {
-                    PosterView(showId: drama.id, title: drama.name, subtitle: drama.originalName, posterPath: drama.posterPath, width: 86)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("#1 THIS WEEK").font(.caption2.weight(.heavy)).kerning(1.2).foregroundStyle(Theme.gold)
-                        Text(drama.name).font(Theme.title(24)).foregroundStyle(.white).lineLimit(2)
-                        if let o = drama.originalName { Text(o).font(.subheadline).foregroundStyle(Theme.textDim) }
-                        Text(drama.overview).font(.caption).foregroundStyle(Theme.text.opacity(0.85)).lineLimit(2)
-                    }
-                }
-                .padding(14)
             }
-            .frame(height: 250)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.stroke))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("heroCard")
@@ -219,22 +207,21 @@ struct DramaRow: View {
     let drama: Drama
     var trailing: String? = nil
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(alignment: .top, spacing: 14) {
             PosterView(showId: drama.id, title: drama.name, subtitle: nil, posterPath: drama.posterPath, width: 56)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(drama.name).font(.headline).foregroundStyle(Theme.text).lineLimit(1)
-                if let o = drama.originalName, o != drama.name { Text(o).font(.subheadline).foregroundStyle(Theme.textDim) }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(drama.name).font(Theme.display(18, relativeTo: .headline)).foregroundStyle(Theme.text).lineLimit(1)
+                if let o = drama.originalName, o != drama.name { Text(o).font(Theme.displayItalic(15)).foregroundStyle(Theme.textMuted) }
                 HStack(spacing: 8) {
-                    if let y = drama.year { Text(y).font(.caption).foregroundStyle(Theme.textDim) }
-                    if let trailing { Text(trailing).font(.caption).foregroundStyle(Theme.roseSoft) }
+                    if let y = drama.year { Text(y).font(.caption).monospacedDigit().foregroundStyle(Theme.textMuted) }
+                    if let trailing { Text(trailing).font(.caption.weight(.medium)).foregroundStyle(Theme.accent) }
                 }
-                if !drama.overview.isEmpty { Text(drama.overview).font(.caption).foregroundStyle(Theme.textDim).lineLimit(2) }
+                if !drama.overview.isEmpty { Text(drama.overview).font(Theme.reading(14)).foregroundStyle(Theme.textMuted).lineLimit(2) }
             }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textDim)
         }
-        .padding(10)
-        .card(16)
+        .padding(.vertical, 10)
+        .overlay(alignment: .bottom) { Rule() }
     }
 }
 
@@ -256,7 +243,7 @@ struct BrowseView: View {
                         NavigationLink(value: Route.drama(d.id)) {
                             VStack(alignment: .leading, spacing: 4) {
                                 PosterView(showId: d.id, title: d.name, subtitle: d.originalName, posterPath: d.posterPath)
-                                Text(d.name).font(.caption.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
+                                Text(d.name).font(Theme.reading(14)).foregroundStyle(Theme.text).lineLimit(1)
                             }
                         }
                         .buttonStyle(.plain)

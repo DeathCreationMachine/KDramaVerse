@@ -15,12 +15,11 @@ struct AuthView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 18) {
-                    Image("Logo").resizable().scaledToFit().frame(width: 92, height: 92)
-                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    Text("Welcome to KDramaVerse").font(Theme.title(26)).foregroundStyle(Theme.text)
+                VStack(alignment: .leading, spacing: 18) {
+                    Wordmark(height: 72).padding(.top, 8)
+                    Text("Welcome").font(Theme.display(40, relativeTo: .largeTitle)).foregroundStyle(Theme.text).padding(.top, 8)
                     Text("Track every drama, rate what you watch and join the community.")
-                        .font(.subheadline).foregroundStyle(Theme.textDim).multilineTextAlignment(.center)
+                        .font(Theme.reading(18)).foregroundStyle(Theme.textMuted).fixedSize(horizontal: false, vertical: true)
 
                     SignInWithAppleButton(.signIn) { request in
                         nonce = Self.randomNonce()
@@ -31,7 +30,7 @@ struct AuthView: View {
                     }
                     .signInWithAppleButtonStyle(.white)
                     .frame(height: 50)
-                    .clipShape(Capsule())
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 
                     HStack { line; Text("or").font(.caption).foregroundStyle(Theme.textDim); line }
 
@@ -49,17 +48,17 @@ struct AuthView: View {
                     if let error { ErrorBanner(message: error) }
 
                     Button { Task { await emailAuth() } } label: {
-                        if busy { ProgressView().tint(.white) } else { Text(creating ? "Create Account" : "Sign In") }
+                        if busy { ProgressView().tint(Theme.onAccent) } else { Text(creating ? "Create Account" : "Sign In") }
                     }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(busy || email.isEmpty || password.count < 6)
 
                     Button(creating ? "Have an account? Sign in" : "New here? Create an account") { creating.toggle() }
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.roseSoft)
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
 
                     if model.isDemoBackend {
                         Text("Demo mode: accounts are stored on this iPhone only until the KDramaVerse server is connected.")
-                            .font(.caption).foregroundStyle(Theme.gold).multilineTextAlignment(.center)
+                            .font(.caption).foregroundStyle(Theme.accent).multilineTextAlignment(.leading)
                     }
                     Text("By continuing you agree to the Terms of Use and Privacy Policy.")
                         .font(.caption2).foregroundStyle(Theme.textDim).multilineTextAlignment(.center)

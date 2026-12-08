@@ -68,9 +68,8 @@ struct LibraryView: View {
     private func statusTile(_ s: WatchStatus) -> some View {
         let count = model.library.filter { $0.status == s }.count
         return HStack {
-            Image(systemName: s.symbol).font(.title3).foregroundStyle(Theme.roseSoft)
             VStack(alignment: .leading, spacing: 0) {
-                Text(s.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
+                Text(s.title).font(Theme.display(18, relativeTo: .headline)).foregroundStyle(Theme.text).lineLimit(1)
                 Text("\(count) drama\(count == 1 ? "" : "s")").font(.caption).foregroundStyle(Theme.textDim)
             }
             Spacer(minLength: 0)
@@ -113,7 +112,7 @@ struct SnapshotRow: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(10).card(14)
+        .padding(.vertical, 10).overlay(alignment: .bottom) { Rule() }
     }
 }
 

@@ -488,7 +488,14 @@ struct TVmazeClient: DramaService {
         }
         var seen = Set<Int>()
         return shows.filter { $0.isKorean && $0.isScripted && seen.insert($0.id).inserted }
-            .sorted { ($0.weight ?? 0, $0.rating?.average ?? 0) > ($1.weight ?? 0, $1.rating?.average ?? 0) }
+            .sorted { lhs, rhs in
+                let lhsWeight: Int = lhs.weight ?? 0
+                let rhsWeight: Int = rhs.weight ?? 0
+                if lhsWeight != rhsWeight { return lhsWeight > rhsWeight }
+                let lhsRating: Double = lhs.rating?.average ?? 0
+                let rhsRating: Double = rhs.rating?.average ?? 0
+                return lhsRating > rhsRating
+            }
             .map(TVmazeMapper.drama)
     }
 

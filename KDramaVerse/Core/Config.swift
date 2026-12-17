@@ -45,8 +45,8 @@ struct AppConfig: Sendable {
     var hasSupabase: Bool { !forceDemo && supabaseURL != nil && supabaseAnonKey != nil }
     var hasAds: Bool { !forceDemo && unityGameID != nil }
 
-    static let privacyURL = URL(string: "https://peacewinup.github.io/KDramaVerse/privacy.html")!
-    static let termsURL = URL(string: "https://peacewinup.github.io/KDramaVerse/terms.html")!
+    static let privacyURL = URL(string: "https://deathcreationmachine.github.io/KDramaVerse/privacy.html")!
+    static let termsURL = URL(string: "https://deathcreationmachine.github.io/KDramaVerse/terms.html")!
     static let appleEULA = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
     static let supportEmail = "squidsaifsupport@gmail.com"
     static let tvmazeURL = URL(string: "https://www.tvmaze.com")!

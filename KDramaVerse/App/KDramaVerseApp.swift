@@ -3,7 +3,7 @@ import UIKit
 import UserNotifications
 
 @main
-struct DramaverseApp: App {
+struct KDramaVerseApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
 

@@ -1,6 +1,6 @@
 # KDramaVerse
 
-Native iOS K-drama tracker (SwiftUI, Swift 6, iOS 18+, iPhone-only). Working repo name: Dramaverse; app name: **KDramaVerse**.
+Native iOS K-drama tracker (SwiftUI, Swift 6, iOS 18+, iPhone-only). App name: **KDramaVerse** (bundle id com.khalidsaif.dramaverse).
 Bundle ID `com.khalidsaif.dramaverse` (not registered yet).
 
 **Metadata only:** show info comes from TVmaze (no API key; CC BY-SA, attribution shown in the app); the app never hosts, streams or links to video.
@@ -23,7 +23,7 @@ Without them: the catalog still loads live from TVmaze (no key needed); accounts
 
 ## Build / CI
 `xcodegen generate`. CI (macOS) runs on manual dispatch or commits containing `[ci]`: build, unit + UI tests (screenshots), Release launch smoke test.
-`swift test` on Linux type-checks and tests `Dramaverse/Core` (models, TVmaze mapping, Supabase backend, filters, stats).
+`swift test` on Linux type-checks and tests `KDramaVerse/Core` (models, TVmaze mapping, Supabase backend, filters, stats).
 TestFlight: manual `testflight.yml` (needs ASC + signing secrets and an App Store profile named `dramaverse AppStore CI`).
 
 ## Backend

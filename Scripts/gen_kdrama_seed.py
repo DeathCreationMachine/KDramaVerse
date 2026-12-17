@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerates Dramaverse/Core/KDramaSeed.swift: a bundled list of popular Korean dramas for the Home rails.
+"""Regenerates KDramaVerse/Core/KDramaSeed.swift: a bundled list of popular Korean dramas for the Home rails.
 
 TVmaze has no discover endpoint, so we scan GET https://api.tvmaze.com/shows?page=N (about 380 pages, throttled to
 stay under 20 calls / 10 s), keep Korean-language scripted shows with a poster and synopsis, rank by TVmaze `weight`,
@@ -7,7 +7,7 @@ and write the top entries. Run: python3 Scripts/gen_kdrama_seed.py [kr_all.json]
 """
 import html, json, re, sys, time, urllib.error, urllib.request
 
-OUT = "Dramaverse/Core/KDramaSeed.swift"
+OUT = "KDramaVerse/Core/KDramaSeed.swift"
 TOP = 300
 
 def scan():

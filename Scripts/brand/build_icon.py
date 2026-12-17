@@ -14,5 +14,5 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0-pad} {y0-pad} {w+
 png = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=640)))
 icon = Image.new("RGB", (1024, 1024), (14, 17, 23))
 icon.paste(png, ((1024 - png.width) // 2 + 6, (1024 - png.height) // 2 + 4), png)
-icon.save("/workspace/dramaverse/Dramaverse/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png")
+icon.save("/workspace/dramaverse/KDramaVerse/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png")
 icon.resize((256, 256), Image.LANCZOS).save("/workspace/kdv-brand/build/icon_preview.png")

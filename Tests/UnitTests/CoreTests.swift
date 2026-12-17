@@ -1,9 +1,9 @@
 import Foundation
 import XCTest
-#if canImport(DramaverseCore)
-@testable import DramaverseCore
+#if canImport(KDramaVerseCore)
+@testable import KDramaVerseCore
 #else
-@testable import Dramaverse
+@testable import KDramaVerse
 #endif
 
 final class CoreTests: XCTestCase {

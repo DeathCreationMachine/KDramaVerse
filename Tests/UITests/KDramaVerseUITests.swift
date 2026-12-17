@@ -1,6 +1,6 @@
 import XCTest
 
-final class DramaverseUITests: XCTestCase {
+final class KDramaVerseUITests: XCTestCase {
     @MainActor
     private func launch(_ scenario: String, plus: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()

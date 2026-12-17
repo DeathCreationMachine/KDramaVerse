@@ -1,4 +1,4 @@
-name: Dramaverse
+name: KDramaVerse
 options:
   bundleIdPrefix: com.khalidsaif
   deploymentTarget:
@@ -28,14 +28,14 @@ settings:
     LOCALIZATION_PREFERS_STRING_CATALOGS: NO
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 targets:
-  Dramaverse:
+  KDramaVerse:
     type: application
     platform: iOS
     configFiles:
       Debug: Config/App.xcconfig
       Release: Config/App.xcconfig
     sources:
-      - path: Dramaverse
+      - path: KDramaVerse
       - path: docs/privacy.md
         buildPhase: resources
       - path: docs/terms.md
@@ -49,52 +49,52 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.dramaverse
-        PRODUCT_NAME: Dramaverse
+        PRODUCT_NAME: KDramaVerse
         TARGETED_DEVICE_FAMILY: "1"
-        INFOPLIST_FILE: Dramaverse/Info.plist
+        INFOPLIST_FILE: KDramaVerse/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: YES
       configs:
         Debug:
-          CODE_SIGN_ENTITLEMENTS: Config/Dramaverse.entitlements
+          CODE_SIGN_ENTITLEMENTS: Config/KDramaVerse.entitlements
         Release:
-          CODE_SIGN_ENTITLEMENTS: Config/Dramaverse-Release.entitlements
-  DramaverseTests:
+          CODE_SIGN_ENTITLEMENTS: Config/KDramaVerse-Release.entitlements
+  KDramaVerseTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - path: Tests/UnitTests
     dependencies:
-      - target: Dramaverse
+      - target: KDramaVerse
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.dramaverse.tests
         GENERATE_INFOPLIST_FILE: YES
-  DramaverseUITests:
+  KDramaVerseUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
       - path: Tests/UITests
     dependencies:
-      - target: Dramaverse
+      - target: KDramaVerse
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.dramaverse.uitests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: Dramaverse
+        TEST_TARGET_NAME: KDramaVerse
 schemes:
-  Dramaverse:
+  KDramaVerse:
     build:
       targets:
-        Dramaverse: all
+        KDramaVerse: all
     run:
       config: Debug
       storeKitConfiguration: StoreKit/KDramaVerse.storekit
     test:
       config: Debug
       targets:
-        - name: DramaverseTests
-        - name: DramaverseUITests
+        - name: KDramaVerseTests
+        - name: KDramaVerseUITests
     archive:
       config: Release

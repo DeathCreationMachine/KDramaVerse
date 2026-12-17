@@ -5,15 +5,15 @@ import Foundation
 struct AppConfig: Sendable {
     var supabaseURL: URL?
     var supabaseAnonKey: String?
-    var unityGameID: String?
+    var appodealAppKey: String?
     var forceDemo: Bool
 
     static let current = AppConfig(bundle: .main, arguments: ProcessInfo.processInfo.arguments)
 
-    init(supabaseURL: URL?, supabaseAnonKey: String?, unityGameID: String?, forceDemo: Bool = false) {
+    init(supabaseURL: URL?, supabaseAnonKey: String?, appodealAppKey: String?, forceDemo: Bool = false) {
         self.supabaseURL = supabaseURL
         self.supabaseAnonKey = supabaseAnonKey
-        self.unityGameID = unityGameID
+        self.appodealAppKey = appodealAppKey
         self.forceDemo = forceDemo
     }
 
@@ -21,7 +21,7 @@ struct AppConfig: Sendable {
         func value(_ key: String) -> String? { AppConfig.clean(bundle.object(forInfoDictionaryKey: key) as? String) }
         supabaseURL = AppConfig.supabaseURL(from: value("SupabaseHost"))
         supabaseAnonKey = value("SupabaseAnonKey")
-        unityGameID = value("UnityGameID")
+        appodealAppKey = value("AppodealAppKey")
         forceDemo = arguments.contains("-ui-scenario") || arguments.contains("-demo")
     }
 
@@ -43,7 +43,7 @@ struct AppConfig: Sendable {
     /// TVmaze needs no key, so the live catalog is on unless a demo/UI-test launch asks for sample data.
     var hasLiveCatalog: Bool { !forceDemo }
     var hasSupabase: Bool { !forceDemo && supabaseURL != nil && supabaseAnonKey != nil }
-    var hasAds: Bool { !forceDemo && unityGameID != nil }
+    var hasAds: Bool { !forceDemo && appodealAppKey != nil }
 
     static let privacyURL = URL(string: "https://deathcreationmachine.github.io/KDramaVerse/privacy.html")!
     static let termsURL = URL(string: "https://deathcreationmachine.github.io/KDramaVerse/terms.html")!

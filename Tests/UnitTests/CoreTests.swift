@@ -25,9 +25,12 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(AppConfig.clean("YOUR_KEY_HERE"))
         XCTAssertEqual(AppConfig.clean(" abc "), "abc")
         XCTAssertEqual(AppConfig.supabaseURL(from: "xyz.supabase.co")?.absoluteString, "https://xyz.supabase.co")
-        let empty = AppConfig(supabaseURL: nil, supabaseAnonKey: nil, unityGameID: nil)
+        let empty = AppConfig(supabaseURL: nil, supabaseAnonKey: nil, appodealAppKey: nil)
         XCTAssertTrue(empty.hasLiveCatalog)
         XCTAssertFalse(empty.hasSupabase || empty.hasAds)
+        XCTAssertNil(AppConfig.clean("$(APPODEAL_APP_KEY)"))
+        XCTAssertTrue(AppConfig(supabaseURL: nil, supabaseAnonKey: nil, appodealAppKey: "abc123").hasAds)
+        XCTAssertFalse(AppConfig(supabaseURL: nil, supabaseAnonKey: nil, appodealAppKey: "abc123", forceDemo: true).hasAds)
     }
 
     func testTVmazeMapping() throws {

@@ -136,9 +136,9 @@ final class AppModel {
         if userID != nil { await reloadUserData() }
         applyScenario()
         if scenario == nil, config.hasAds, !isPlus {
-            // Give the first screen a moment before the ATT prompt, then start Unity Ads.
+            // Give the first screen a moment before the ATT prompt, then start Appodeal.
             try? await Task.sleep(for: .seconds(1.5))
-            if !isPlus { Ads.shared.startIfNeeded(gameID: config.unityGameID) }
+            if !isPlus { Ads.shared.startIfNeeded(appKey: config.appodealAppKey) }
         }
     }
 

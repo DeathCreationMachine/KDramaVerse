@@ -1,6 +1,6 @@
 # KDramaVerse Terms of Use (EULA)
 
-*Draft. Last updated: December 8, 2026.*
+*Draft. Last updated: December 17, 2026.*
 
 These terms are an agreement between you and Khalid Saif ("we") for the KDramaVerse app. By using the app you agree to them. They supplement Apple's [Standard Licensed Application End User License Agreement](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/); where they conflict, these terms apply to the extent allowed by Apple's terms.
 
@@ -41,7 +41,7 @@ KDramaVerse Plus is an optional **auto-renewable subscription** (monthly or year
 
 ## 6. Ads
 
-Free users see banner ads provided by Unity Ads. See the Privacy Policy for details.
+Free users see banner ads provided by Appodeal. See the Privacy Policy for details.
 
 ## 7. Third-party data
 

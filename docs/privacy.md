@@ -1,6 +1,6 @@
 # KDramaVerse Privacy Policy
 
-*Draft. Last updated: December 8, 2026.*
+*Draft. Last updated: December 17, 2026.*
 
 KDramaVerse ("the app", "we") is a K-drama tracker made by Khalid Saif. This policy explains what we collect, why, and the choices you have.
 
@@ -22,7 +22,7 @@ KDramaVerse only stores **information about shows** (titles, posters, air dates)
 
 **Purchases.** If you subscribe to KDramaVerse Plus, Apple processes the payment. We receive a transaction ID to confirm your subscription is active. We never see your card details.
 
-**Advertising.** Free users see banner ads served by Unity Ads. Unity may collect device identifiers (including the advertising identifier, only if you allow tracking in the App Tracking Transparency prompt), coarse location derived from IP address, and ad interaction data, under [Unity's Privacy Policy](https://unity.com/legal/game-player-and-app-user-privacy-policy). Plus members don't see ads and the ad SDK is not started for them.
+**Advertising.** Free users see banner ads served by Appodeal and its advertising partners. They may collect device identifiers (including the advertising identifier, only if you allow tracking in the App Tracking Transparency prompt), coarse location derived from IP address, and ad interaction data, under [Appodeal's Privacy Policy](https://appodeal.com/privacy-policy/). Plus members don't see ads and the ad SDK is not started for them.
 
 ## What we don't collect
 
@@ -37,7 +37,7 @@ To run your account and sync your lists across devices; to show your public prof
 - **Supabase** (database, authentication, file storage and server functions).
 - **[TVmaze](https://www.tvmaze.com)** for show information and images. The app requests show data (titles, posters, cast, air dates) from TVmaze's public API and loads images from its servers. No account data is sent to TVmaze; like any web request, TVmaze can see your device's IP address. Our server also asks TVmaze for episode air dates using show IDs only. *Data from TVmaze, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).*
 - **Apple** (Sign in with Apple, push notifications, in-app purchases).
-- **Unity Ads** (advertising for free users).
+- **Appodeal** (advertising for free users).
 
 ## Retention and deletion
 

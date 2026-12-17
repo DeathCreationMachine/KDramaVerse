@@ -6,9 +6,34 @@ options:
   createIntermediateGroups: true
   developmentLanguage: en
 packages:
-  UnityAds:
-    url: https://github.com/Unity-Technologies/Unity-Ads-Swift-Package
-    exactVersion: 4.22.0
+  # Appodeal ad mediation (official Swift packages: core SDK + network adapters).
+  AppodealSDK:
+    url: https://github.com/appodeal/Appodeal-Swift-Package
+    exactVersion: "4.4.3"
+  AppodealBidMachine:
+    url: https://github.com/appodeal/Appodeal-Swift-Package-BidMachine
+    exactVersion: "3080200.0.0"
+  AppodealIAB:
+    url: https://github.com/appodeal/Appodeal-Swift-Package-IAB
+    exactVersion: "4040101.0.0"
+  AppodealAppLovin:
+    url: https://github.com/appodeal/Appodeal-Swift-Package-AppLovin
+    exactVersion: "13070000.0.0"
+  AppodealMintegral:
+    url: https://github.com/appodeal/Appodeal-Swift-Package-Mintegral
+    exactVersion: "8010601.0.0"
+  AppodealVungle:
+    url: https://github.com/appodeal/Appodeal-Swift-Package-Vungle
+    exactVersion: "7080000.0.0"
+  AppodealInMobi:
+    url: https://github.com/appodeal/Appodeal-Swift-Package-InMobi
+    exactVersion: "11050000.0.0"
+  AppodealDTExchange:
+    url: https://github.com/appodeal/Appodeal-Swift-Package-DTExchange
+    exactVersion: "8050200.0.0"
+  AppodealMeta:
+    url: https://github.com/appodeal/Appodeal-Swift-Package-Meta
+    exactVersion: "6220100.0.0"
   Supabase:
     url: https://github.com/supabase/supabase-swift
     from: 2.55.0
@@ -41,7 +66,24 @@ targets:
       - path: docs/terms.md
         buildPhase: resources
     dependencies:
-      - package: UnityAds
+      - package: AppodealSDK
+        product: AppodealSDK
+      - package: AppodealBidMachine
+        product: AppodealBidMachineAdapter
+      - package: AppodealIAB
+        product: AppodealIABAdapter
+      - package: AppodealAppLovin
+        product: AppodealAppLovinAdapter
+      - package: AppodealMintegral
+        product: AppodealMintegralAdapter
+      - package: AppodealVungle
+        product: AppodealVungleAdapter
+      - package: AppodealInMobi
+        product: AppodealInMobiAdapter
+      - package: AppodealDTExchange
+        product: AppodealDTExchangeAdapter
+      - package: AppodealMeta
+        product: AppodealMetaAudienceNetworkAdapter
       - package: Supabase
         product: Supabase
       - sdk: StoreKit.framework
@@ -55,6 +97,8 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: YES
+        # Appodeal ships static xcframeworks: -ObjC loads their Objective-C categories.
+        OTHER_LDFLAGS: "$(inherited) -ObjC"
       configs:
         Debug:
           CODE_SIGN_ENTITLEMENTS: Config/KDramaVerse.entitlements

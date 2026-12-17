@@ -14,11 +14,11 @@ Bundle ID `com.khalidsaif.dramaverse` (not registered yet).
 - Community boards (general + per-drama threads, replies, likes) with Guideline 1.2 safety: Terms/EULA gate, report, block, profanity filter (client + DB trigger), moderation queue, auto-hide at 3 reports.
 - Profile customization: photo avatar (free), GIF avatar + animated aura frames + username colors (Plus), earned + Plus-exclusive badges.
 - **KDramaVerse Plus** auto-renewable subscription (`com.khalidsaif.dramaverse.plus.monthly` $2.99, `.plus.yearly` $19.99): no ads, extended stats (Swift Charts), badges, colors, GIF avatars.
-- Unity Ads 4.22.0 banner (UADSBannerAd API), ATT before init, never started for Plus.
+- Appodeal banner ads (official Swift package 4.4.3 + BidMachine, IAB, AppLovin, Mintegral, Vungle, InMobi, DT Exchange and Meta adapters), ATT before init, never started for Plus.
 
 ## Keys (all optional)
 `Config/App.xcconfig` includes git-ignored `Config/Secrets.xcconfig` (see `Config/Secrets.example.xcconfig`):
-`SUPABASE_HOST` (bare host), `SUPABASE_ANON_KEY`, `UNITY_GAME_ID`.
+`SUPABASE_HOST` (bare host), `SUPABASE_ANON_KEY`, `APPODEAL_APP_KEY` (Appodeal App Key).
 Without them: the catalog still loads live from TVmaze (no key needed); accounts fall back to the on-device demo backend and ads to a placeholder (Debug only). Demo launches (`-demo`) use the fictional sample catalog.
 
 ## Build / CI

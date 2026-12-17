@@ -3,5 +3,5 @@
 // SUPABASE_HOST is the bare host (e.g. abcd1234.supabase.co); "//" starts a comment in xcconfig files.
 SUPABASE_HOST =
 SUPABASE_ANON_KEY =
-UNITY_GAME_ID =
+APPODEAL_APP_KEY =
 #include? "Secrets.xcconfig"

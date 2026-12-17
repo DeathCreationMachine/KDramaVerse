@@ -57,14 +57,14 @@ jobs:
         env:
           SUPABASE_HOST: ${{ secrets.SUPABASE_HOST }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          UNITY_GAME_ID: ${{ secrets.UNITY_GAME_ID }}
+          APPODEAL_APP_KEY: ${{ secrets.APPODEAL_APP_KEY }}
         run: |
           {
             echo "SUPABASE_HOST = $SUPABASE_HOST"
             echo "SUPABASE_ANON_KEY = $SUPABASE_ANON_KEY"
-            echo "UNITY_GAME_ID = $UNITY_GAME_ID"
+            echo "APPODEAL_APP_KEY = $APPODEAL_APP_KEY"
           } > Config/Secrets.xcconfig
-          for k in SUPABASE_HOST SUPABASE_ANON_KEY UNITY_GAME_ID; do [ -n "${!k}" ] && echo "$k: set" || echo "::warning::$k not set (demo fallback)"; done
+          for k in SUPABASE_HOST SUPABASE_ANON_KEY APPODEAL_APP_KEY; do [ -n "${!k}" ] && echo "$k: set" || echo "::warning::$k not set (demo fallback)"; done
 
       - name: Install XcodeGen & generate project
         run: |

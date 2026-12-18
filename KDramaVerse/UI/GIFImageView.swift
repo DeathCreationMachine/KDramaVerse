@@ -15,8 +15,8 @@ enum GIFDecoder {
         for i in 0..<min(count, 300) {
             guard let cg = CGImageSourceCreateImageAtIndex(source, i, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) else { continue }
             let props = CGImageSourceCopyPropertiesAtIndex(source, i, nil) as? [CFString: Any]
-            let gif = props?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
-            let delay = (gif?[kCGImagePropertyGIFUnclampedDelayTime] as? Double) ?? (gif?[kCGImagePropertyGIFDelayTime] as? Double) ?? 0.1
+            let gif = props?[kCGImagePropertyGIFDictionary] as? [String: Any]
+            let delay = (gif?[kCGImagePropertyGIFUnclampedDelayTime as String] as? Double) ?? (gif?[kCGImagePropertyGIFDelayTime as String] as? Double) ?? 0.1
             duration += max(delay, 0.02)
             frames.append(UIImage(cgImage: cg))
         }
@@ -59,14 +59,16 @@ struct AnimatedImageView: UIViewRepresentable {
 }
 
 /// Loads a remote/local image (GIF-aware) and shows it, with a placeholder while loading.
+/// Pauses animated GIF avatars automatically when the system Reduce Motion setting is enabled.
 struct RemoteImage<Placeholder: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let url: URL?
     @ViewBuilder var placeholder: () -> Placeholder
     @State private var image: UIImage?
 
     var body: some View {
         ZStack {
-            if let image { AnimatedImageView(image: image) } else { placeholder() }
+            if let image { AnimatedImageView(image: image, animate: !Theme.isUITest && !reduceMotion) } else { placeholder() }
         }
         .task(id: url) {
             guard let url else { image = nil; return }

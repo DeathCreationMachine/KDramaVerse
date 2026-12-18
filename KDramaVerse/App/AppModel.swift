@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-enum AppTab: Hashable { case home, search, log, activity, profile }
+enum AppTab: Hashable { case home, search, community, diary, profile }
 
 enum Route: Hashable {
     case drama(Int)
@@ -90,9 +90,12 @@ final class AppModel {
     private var lastRealTab: AppTab = .home
     var homePath = NavigationPath()
     var searchPath = NavigationPath()
-    var activityPath = NavigationPath()
+    var communityPath = NavigationPath()
+    var diaryPath = NavigationPath()
     var profilePath = NavigationPath()
+    var communitySegment: Int = 0
     var showLogPicker = false
+    var showNotifications = false
     var logRequest: LogRequest?
     var listEditor: ListDraft?
     var showPaywall = false
@@ -183,7 +186,7 @@ final class AppModel {
                                                                containsSpoilers: false, tags: ["healing", "slow burn"], createdAt: Date()))
                 }
             }
-        case "diary": tab = .profile; if let me = userID { profilePath.append(Route.diary(me)) }
+        case "diary": tab = .diary
         case "profile": tab = .profile
         case "member": tab = .profile; profilePath.append(Route.user(UUID(uuidString: "00000000-0000-0000-0000-000000000001")!))
         case "review":
@@ -192,10 +195,10 @@ final class AppModel {
             }
         case "list":
             Task { if let l = try? await backend.popularLists(showId: nil).first { homePath.append(Route.list(l.id)) } }
-        case "activity": tab = .activity
-        case "community", "boards": tab = .home; homeSegment = .boards
+        case "activity": tab = .community; communitySegment = 1
+        case "community", "boards": tab = .community; communitySegment = 0
         case "thread":
-            homeSegment = .boards
+            tab = .community; communitySegment = 0
             Task {
                 if let t = try? await backend.threads(boardId: "drama", showId: 900001).first { homePath.append(Route.thread(t)) }
             }
@@ -209,21 +212,16 @@ final class AppModel {
 
     var homeSegment: HomeSegment = .dramas
 
-    /// The "+" tab opens the log picker instead of switching tabs.
     func tabChanged(to new: AppTab) {
-        if new == .log {
-            tab = lastRealTab
-            if requireSignIn() { showLogPicker = true }
-        } else {
-            lastRealTab = new
-        }
+        lastRealTab = new
     }
 
     func push(_ route: Route) {
         switch tab {
-        case .home, .log: homePath.append(route)
+        case .home: homePath.append(route)
         case .search: searchPath.append(route)
-        case .activity: activityPath.append(route)
+        case .community: communityPath.append(route)
+        case .diary: diaryPath.append(route)
         case .profile: profilePath.append(route)
         }
     }

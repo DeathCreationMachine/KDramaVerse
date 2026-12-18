@@ -1,5 +1,135 @@
 import SwiftUI
 
+/// Community tab with segmented journal layout:
+/// Boards (with category filter chips + threads), Activity (friends/you/incoming), and Members.
+struct CommunityHubView: View {
+    @Environment(AppModel.self) private var model
+    @State private var boards: [Board] = []
+    @State private var threads: [ForumThread] = []
+    @State private var selectedBoardId: String? = nil
+    @State private var members: [PublicProfile] = []
+    @State private var memberQuery = ""
+    @State private var composing = false
+
+    private var filteredThreads: [ForumThread] {
+        guard let selectedBoardId else { return threads }
+        return threads.filter { $0.boardId == selectedBoardId }
+    }
+
+    var body: some View {
+        @Bindable var model = model
+        VStack(spacing: 0) {
+            Picker("Section", selection: $model.communitySegment) {
+                Text("Boards").tag(0)
+                Text("Activity").tag(1)
+                Text("Members").tag(2)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, Theme.Space.m)
+            .padding(.vertical, Theme.Space.s)
+
+            if model.communitySegment == 0 {
+                boardsContent
+                    .accessibilityIdentifier("communityScreen")
+            } else if model.communitySegment == 1 {
+                ActivityView()
+            } else {
+                membersContent
+            }
+        }
+        .screenBackground()
+        .navigationTitle("Community")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { composing = true } label: {
+                    Image(systemName: "square.and.pencil")
+                }
+                .accessibilityLabel("Start a thread")
+            }
+        }
+        .sheet(isPresented: $composing) {
+            ThreadComposer(boardId: selectedBoardId ?? "general", showId: nil, showName: nil) {
+                Task { await loadBoards() }
+            }
+        }
+        .task { await loadBoards() }
+        .task(id: memberQuery) { await loadMembers() }
+    }
+
+    private var boardsContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Theme.Space.s) {
+                        Button("All boards") { selectedBoardId = nil }
+                            .buttonStyle(ChipStyle(selected: selectedBoardId == nil))
+                        ForEach(boards) { board in
+                            Button(board.title) {
+                                selectedBoardId = (selectedBoardId == board.id) ? nil : board.id
+                            }
+                            .buttonStyle(ChipStyle(selected: selectedBoardId == board.id))
+                        }
+                    }
+                }
+                if filteredThreads.isEmpty {
+                    EmptyState(symbol: "bubble.left.and.bubble.right", title: "Quiet board",
+                               message: "No threads here yet. Start the first one with the pencil button.")
+                }
+                ForEach(filteredThreads) { t in
+                    NavigationLink(value: Route.thread(t)) {
+                        ThreadRow(thread: t, showBoard: true)
+                    }
+                    .buttonStyle(.plain)
+                }
+                Text("Be kind. Mark spoilers. Report anything that breaks the Community Guidelines.")
+                    .font(Theme.caption).foregroundStyle(Theme.inkSoft).frame(maxWidth: .infinity)
+                BannerSlot().frame(maxWidth: .infinity)
+            }
+            .padding(.horizontal, Theme.Space.m)
+            .padding(.bottom, Theme.Space.xl)
+        }
+        .refreshable { await loadBoards() }
+    }
+
+    private var membersContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                TextField("Find members by username", text: $memberQuery)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.medium))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.medium).strokeBorder(Theme.hairline, lineWidth: 1))
+                    .padding(.bottom, Theme.Space.s)
+
+                SectionHeader(title: memberQuery.isEmpty ? "Members to follow" : "Matching members")
+                if members.isEmpty {
+                    EmptyState(symbol: "person.2", title: "No members found",
+                               message: "Search by username to find other K-drama fans to follow.")
+                }
+                ForEach(members) { m in
+                    MemberRow(profile: m)
+                    Hairline()
+                }
+                BannerSlot().frame(maxWidth: .infinity)
+            }
+            .padding(.horizontal, Theme.Space.m)
+            .padding(.bottom, Theme.Space.xl)
+        }
+    }
+
+    private func loadBoards() async {
+        boards = (try? await model.backend.boards()) ?? []
+        threads = (try? await model.backend.threads(boardId: nil, showId: nil)) ?? []
+    }
+
+    private func loadMembers() async {
+        let q = memberQuery.trimmingCharacters(in: .whitespaces)
+        members = (try? await model.backend.searchMembers(q.isEmpty ? "a" : q)) ?? []
+    }
+}
+
 struct CommunityView: View {
     @Environment(AppModel.self) private var model
     @State private var boards: [Board] = []

@@ -125,8 +125,7 @@ struct MemberProfileView: View {
                 count("\(s.followers)", "Followers", .followers(userId))
             }
             .padding(.vertical, 12)
-            .overlay(alignment: .top) { Rule() }
-            .overlay(alignment: .bottom) { Rule() }
+            .card(Theme.Radius.medium)
         }
     }
 
@@ -467,7 +466,7 @@ struct EditProfileView: View {
                         Button { pick(premium: c.isPremium) { color = c } } label: {
                             ZStack {
                                 Circle().fill(c.color).frame(width: 40, height: 40)
-                                if color == c { Circle().strokeBorder(.white, lineWidth: 3).frame(width: 46, height: 46) }
+                                if color == c { Circle().strokeBorder(Theme.ink, lineWidth: 3).frame(width: 46, height: 46) }
                                 if c.isPremium && !model.isPlus { Image(systemName: "lock.fill").font(.caption).foregroundStyle(Theme.plumDeep) }
                             }
                             .frame(height: 48)

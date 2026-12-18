@@ -2,30 +2,45 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage("kdramaverse.hasOnboarded") private var hasOnboarded = false
+
+    private var shouldShowOnboarding: Bool {
+        model.booted && !hasOnboarded && !model.signedIn && model.scenario == nil
+    }
 
     var body: some View {
         @Bindable var model = model
-        TabView(selection: Binding(get: { model.tab }, set: { model.tab = $0; model.tabChanged(to: $0) })) {
-            Tab("Home", systemImage: "house", value: AppTab.home) {
-                NavigationStack(path: $model.homePath) { HomeView().routes() }
-            }
-            Tab("Search", systemImage: "magnifyingglass", value: AppTab.search) {
-                NavigationStack(path: $model.searchPath) { SearchView().routes() }
-            }
-            Tab("Log", systemImage: "plus.square", value: AppTab.log) {
-                Color.clear
-            }
-            Tab("Activity", systemImage: "bell", value: AppTab.activity) {
-                NavigationStack(path: $model.activityPath) { ActivityView().routes() }
-            }
-            Tab("Profile", systemImage: "person", value: AppTab.profile) {
-                NavigationStack(path: $model.profilePath) { MyProfileView().routes() }
+        Group {
+            if shouldShowOnboarding {
+                OnboardingView()
+            } else {
+                TabView(selection: Binding(get: { model.tab }, set: { model.tab = $0; model.tabChanged(to: $0) })) {
+                    Tab("Home", systemImage: "house", value: AppTab.home) {
+                        NavigationStack(path: $model.homePath) { HomeView().routes() }
+                    }
+                    Tab("Discover", systemImage: "magnifyingglass", value: AppTab.search) {
+                        NavigationStack(path: $model.searchPath) { SearchView().routes() }
+                    }
+                    Tab("Community", systemImage: "bubble.left.and.bubble.right", value: AppTab.community) {
+                        NavigationStack(path: $model.communityPath) { CommunityHubView().routes() }
+                    }
+                    Tab("Diary", systemImage: "book", value: AppTab.diary) {
+                        NavigationStack(path: $model.diaryPath) { DiaryListsHubView().routes() }
+                    }
+                    Tab("Profile", systemImage: "person.crop.circle", value: AppTab.profile) {
+                        NavigationStack(path: $model.profilePath) { MyProfileView().routes() }
+                    }
+                }
+                .tint(Theme.persimmon)
             }
         }
-        .tint(Theme.accent)
+        .onChange(of: model.signedIn) { _, isSignedIn in
+            if isSignedIn { hasOnboarded = true }
+        }
         .sheet(isPresented: $model.showPaywall) { PaywallView() }
         .sheet(isPresented: $model.showAuth) { AuthView() }
         .sheet(isPresented: $model.showLogPicker) { LogPickerSheet() }
+        .sheet(isPresented: $model.showNotifications) { NotificationCenterSheet() }
         .sheet(item: $model.logRequest) { req in LogSheet(request: req) }
         .sheet(item: Binding(get: { model.listEditor.map(ListEditorItem.init) }, set: { model.listEditor = $0?.draft })) { item in
             ListEditorSheet(draft: item.draft)

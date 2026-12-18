@@ -83,7 +83,7 @@ struct StatsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private static let genreColors: [Color] = [Theme.accent, Theme.signal, Theme.text, Color(hex: "8FB5A3"), Color(hex: "7F9CC9"), Theme.textMuted, Theme.border]
+    private static let genreColors: [Color] = [Theme.persimmon, Theme.ochre, Theme.sage, Theme.ink, Theme.inkSoft, Theme.hairline]
 
     private func genres(_ s: WatchStats) -> some View {
         let top = Array(s.genres.prefix(6))

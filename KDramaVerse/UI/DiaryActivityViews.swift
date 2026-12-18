@@ -1,5 +1,184 @@
 import SwiftUI
 
+/// Diary & Lists tab with segmented journal layout:
+/// Diary (date-column entries), Lists (personal + community lists), and Watchlist.
+struct DiaryListsHubView: View {
+    @Environment(AppModel.self) private var model
+    @State private var tab = 0
+    @State private var popularLists: [CustomList] = []
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                Picker("Section", selection: $tab) {
+                    Text("Diary").tag(0)
+                    Text("Lists").tag(1)
+                    Text("Watchlist").tag(2)
+                }
+                .pickerStyle(.segmented)
+
+                if tab == 0 {
+                    diaryTab
+                } else if tab == 1 {
+                    listsTab
+                } else {
+                    watchlistTab
+                }
+                BannerSlot().frame(maxWidth: .infinity)
+            }
+            .padding(.horizontal, Theme.Space.m)
+            .padding(.bottom, Theme.Space.xl)
+        }
+        .screenBackground()
+        .navigationTitle("Diary & Lists")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    if tab == 1 { model.newList() }
+                    else if model.requireSignIn() { model.showLogPicker = true }
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel(tab == 1 ? "New list" : "Log a drama")
+            }
+        }
+        .task(id: model.revision) {
+            popularLists = (try? await model.backend.popularLists(showId: nil)) ?? []
+        }
+        .accessibilityIdentifier("diaryScreen")
+    }
+
+    private var diaryTab: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !model.signedIn {
+                EmptyState(symbol: "book.closed", title: "Your drama diary",
+                           message: "Sign in to log episodes, write reviews, and keep your watch history synced.")
+                Button("Sign In") { model.showAuth = true }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .padding(.horizontal, Theme.Space.l)
+            } else if model.diary.isEmpty {
+                EmptyState(symbol: "book.closed", title: "Your diary is empty",
+                           message: "Tap + on Home, or Log on any drama page, and your first entry lands here.")
+            } else {
+                ForEach(model.diary.sorted { $0.watchedOn > $1.watchedOn }) { log in
+                    NavigationLink(value: Route.review(log.id)) {
+                        HStack(alignment: .top, spacing: Theme.Space.m) {
+                            VStack(spacing: 0) {
+                                Text(log.watchedOn.formatted(.dateTime.day()))
+                                    .font(Theme.tabular(20, weight: .bold))
+                                    .foregroundStyle(Theme.ink)
+                                Text(log.watchedOn.formatted(.dateTime.month(.abbreviated)))
+                                    .font(Theme.caption)
+                                    .foregroundStyle(Theme.inkSoft)
+                            }
+                            .frame(width: 40)
+
+                            PosterView(showId: log.showId, title: log.showName, posterPath: log.posterPath, width: 44, showTitleOnFallback: false)
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(log.showName)
+                                    .font(Theme.headline(15))
+                                    .foregroundStyle(Theme.ink)
+                                    .lineLimit(1)
+                                HStack(spacing: Theme.Space.s) {
+                                    StarsView(rating10: log.rating, size: 11)
+                                    if log.rewatch {
+                                        Label("Rewatch", systemImage: "arrow.counterclockwise")
+                                            .font(Theme.caption)
+                                            .foregroundStyle(Theme.sage)
+                                    }
+                                }
+                                if log.hasReview {
+                                    Text(log.review)
+                                        .font(Theme.small)
+                                        .foregroundStyle(Theme.inkSoft)
+                                        .lineLimit(3)
+                                }
+                                if !log.tags.isEmpty {
+                                    Text(log.tags.map { "#\($0)" }.joined(separator: "  "))
+                                        .font(Theme.caption)
+                                        .foregroundStyle(Theme.sage)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.vertical, Theme.Space.m)
+                    }
+                    .buttonStyle(.plain)
+                    Hairline()
+                }
+            }
+        }
+    }
+
+    private var listsTab: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            Button("New list") { model.newList() }
+                .buttonStyle(PrimaryButtonStyle())
+
+            if !model.lists.isEmpty {
+                SectionHeader(title: "Your lists")
+                ForEach(model.lists) { list in
+                    ListCard(list: list)
+                }
+            }
+            if !popularLists.isEmpty {
+                SectionHeader(title: "Community lists")
+                ForEach(popularLists) { list in
+                    ListCard(list: list)
+                }
+            }
+        }
+    }
+
+    private var watchlistTab: some View {
+        let planned = model.library.filter { $0.status == .planToWatch }
+        let watching = model.library.filter { $0.status == .watching }
+        return VStack(alignment: .leading, spacing: Theme.Space.m) {
+            if !watching.isEmpty {
+                SectionHeader(title: "Watching now", action: "All shelves") {
+                    model.push(.tracking)
+                }
+                ForEach(watching) { item in
+                    NavigationLink(value: Route.drama(item.showId)) {
+                        libraryRow(item)
+                    }
+                    .buttonStyle(.plain)
+                    Hairline()
+                }
+            }
+            SectionHeader(title: "Watchlist (\(planned.count))", action: watching.isEmpty ? "All shelves" : nil) {
+                model.push(.tracking)
+            }
+            if planned.isEmpty {
+                EmptyState(symbol: "clock", title: "Watchlist is empty",
+                           message: "Tap Watchlist on any drama to save it for later.")
+            } else {
+                ForEach(planned) { item in
+                    NavigationLink(value: Route.drama(item.showId)) {
+                        libraryRow(item)
+                    }
+                    .buttonStyle(.plain)
+                    Hairline()
+                }
+            }
+        }
+    }
+
+    private func libraryRow(_ item: LibraryItem) -> some View {
+        HStack(spacing: Theme.Space.m) {
+            PosterView(showId: item.showId, title: item.showName, posterPath: item.posterPath, width: 44, showTitleOnFallback: false)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.showName).font(Theme.headline(15)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(item.status.title).font(Theme.caption).foregroundStyle(Theme.inkSoft)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.inkSoft)
+        }
+        .padding(.vertical, Theme.Space.s)
+    }
+}
+
 /// Diary: every log, newest first, grouped by month.
 struct DiaryView: View {
     @Environment(AppModel.self) private var model

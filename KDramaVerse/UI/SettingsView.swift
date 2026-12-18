@@ -2,11 +2,21 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage("kdramaverse.appearance") private var appearance = "System"
     @State private var confirmDelete = false
     @State private var deleting = false
 
     var body: some View {
         List {
+            Section("Appearance") {
+                Picker("Theme", selection: $appearance) {
+                    Text("System").tag("System")
+                    Text("Light (paper)").tag("Light")
+                    Text("Dark (ink)").tag("Dark")
+                }
+            }
+            .listRowBackground(Theme.surface)
+
             if let p = model.profile {
                 Section("Notifications") {
                     Toggle("New episode alerts", isOn: Binding(get: { p.notifyNewEpisodes }, set: { on in
@@ -49,8 +59,12 @@ struct SettingsView: View {
                     }
                 }
                 .padding(.vertical, 4)
-                Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")")
-                    .font(.caption).foregroundStyle(Theme.textDim)
+                HStack {
+                    Wordmark(height: 22)
+                    Spacer()
+                    Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")")
+                        .font(Theme.caption).foregroundStyle(Theme.inkSoft)
+                }
             }
             .listRowBackground(Theme.card)
 

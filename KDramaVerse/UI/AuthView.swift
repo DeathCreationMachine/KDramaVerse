@@ -5,6 +5,7 @@ import SwiftUI
 struct AuthView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @State private var email = ""
     @State private var password = ""
     @State private var creating = false
@@ -28,7 +29,7 @@ struct AuthView: View {
                     } onCompletion: { result in
                         Task { await handleApple(result) }
                     }
-                    .signInWithAppleButtonStyle(.white)
+                    .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
                     .frame(height: 50)
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 

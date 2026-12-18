@@ -68,7 +68,7 @@ struct PaywallView: View {
                             if await store.purchase(product, appAccountToken: model.userID) { dismiss() }
                         }
                     } label: {
-                        if store.busy { ProgressView().tint(.white) } else { Text("Subscribe for \(price(selected)) \(selected == PlusProducts.yearly ? "/ year" : "/ month")") }
+                        if store.busy { ProgressView().tint(Theme.sealInk) } else { Text("Subscribe for \(price(selected)) \(selected == PlusProducts.yearly ? "/ year" : "/ month")") }
                     }
                     .buttonStyle(PrimaryButtonStyle())
                     .accessibilityIdentifier("subscribeButton")

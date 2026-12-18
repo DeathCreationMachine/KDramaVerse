@@ -5,6 +5,7 @@ import UserNotifications
 @main
 struct KDramaVerseApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @AppStorage("kdramaverse.appearance") private var appearance = "System"
     @State private var model = AppModel()
 
     init() { Theme.configureAppearance() }
@@ -13,12 +14,20 @@ struct KDramaVerseApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
-                .preferredColorScheme(.dark)
-                .tint(Theme.accent)
+                .preferredColorScheme(preferredColorScheme)
+                .tint(Theme.persimmon)
                 .task {
                     AppDelegate.model = model
                     await model.boot()
                 }
+        }
+    }
+
+    private var preferredColorScheme: ColorScheme? {
+        switch appearance {
+        case "Light": .light
+        case "Dark": .dark
+        default: nil
         }
     }
 }

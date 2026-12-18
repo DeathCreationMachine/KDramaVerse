@@ -13,7 +13,7 @@ struct StarsView: View {
                 if r % 2 == 1 { Image(systemName: "star.leadinghalf.filled") }
             }
             .font(.system(size: size, weight: .bold))
-            .foregroundStyle(Theme.accent)
+            .foregroundStyle(Theme.ochre)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Stars.label(r))
         }
@@ -31,7 +31,7 @@ struct StarPicker: View {
             ForEach(1...5, id: \.self) { i in
                 Image(systemName: symbol(for: i))
                     .font(.system(size: starSize))
-                    .foregroundStyle((rating10 ?? 0) >= i * 2 - 1 ? Theme.gold : Theme.textDim.opacity(0.5))
+                    .foregroundStyle((rating10 ?? 0) >= i * 2 - 1 ? Theme.ochre : Theme.inkSoft.opacity(0.4))
             }
         }
         .frame(width: width)
@@ -237,7 +237,7 @@ struct RatingHistogramView: View {
                 HStack(alignment: .bottom, spacing: 3) {
                     ForEach(0..<10, id: \.self) { i in
                         Rectangle()
-                            .fill(Theme.accent)
+                            .fill(i % 2 == 1 ? Theme.ochre : Theme.sage)
                             .frame(height: max(2, CGFloat(histogram.counts[i]) / CGFloat(maxCount) * 52))
                             .frame(maxWidth: .infinity)
                     }

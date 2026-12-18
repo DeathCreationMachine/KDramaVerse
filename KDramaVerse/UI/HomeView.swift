@@ -144,7 +144,7 @@ struct HomeDramas: View {
             .buttonStyle(.plain)
             Spacer()
             Button {
-                let snap = DramaSnapshot(showId: drama.id, name: drama.name, posterPath: drama.posterPath, genres: drama.genreIds ?? [], totalEpisodes: 0, runtimeMinutes: 60, year: drama.year)
+                let snap = DramaSnapshot(showId: drama.id, name: drama.name, posterPath: drama.posterPath, genres: (drama.genreIds ?? []).compactMap { GenreCatalog.tv[$0] }, totalEpisodes: 0, runtimeMinutes: 60, year: drama.year)
                 model.setStatus(isWatching ? nil : .watching, snap)
             } label: {
                 Image(systemName: isWatching ? "bell.fill" : "bell")

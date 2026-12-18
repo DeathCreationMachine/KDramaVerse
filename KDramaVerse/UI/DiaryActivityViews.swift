@@ -167,9 +167,9 @@ struct DiaryListsHubView: View {
 
     private func libraryRow(_ item: LibraryItem) -> some View {
         HStack(spacing: Theme.Space.m) {
-            PosterView(showId: item.showId, title: item.showName, posterPath: item.posterPath, width: 44, showTitleOnFallback: false)
+            PosterView(showId: item.showId, title: item.snapshot.name, posterPath: item.snapshot.posterPath, width: 44, showTitleOnFallback: false)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.showName).font(Theme.headline(15)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(item.snapshot.name).font(Theme.headline(15)).foregroundStyle(Theme.ink).lineLimit(1)
                 Text(item.status.title).font(Theme.caption).foregroundStyle(Theme.inkSoft)
             }
             Spacer()

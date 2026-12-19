@@ -15,6 +15,23 @@ final class KDramaVerseUITests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
+    /// True when the "I Watched…" log sheet is on screen. Normally `logSheet` is found directly.
+    /// On the slow Intel simulator the app's main thread can stay busy for a long time while the
+    /// sheet is presented, so accessibility queries time out ("process main thread busy") and the
+    /// sheet only becomes queryable later. Poll generously and also accept the sheet's own
+    /// `saveLog` button or its "I Watched…" navigation bar, which are only present on this sheet.
+    @MainActor
+    private func logSheetShown(_ app: XCUIApplication, timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if element(app, "logSheet").exists { return true }
+            if element(app, "saveLog").exists { return true }
+            if app.navigationBars["I Watched…"].exists { return true }
+            sleep(2)
+        } while Date() < deadline
+        return false
+    }
+
     @MainActor
     private func capture(_ app: XCUIApplication, _ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
@@ -44,7 +61,11 @@ final class KDramaVerseUITests: XCTestCase {
         ]
         for (scenario, plus, key, name) in shots {
             let app = launch(scenario, plus: plus)
-            XCTAssertTrue(element(app, key).waitForExistence(timeout: 25), "\(key) missing in \(name)")
+            if scenario == "log" {
+                XCTAssertTrue(logSheetShown(app, timeout: 150), "\(key) missing in \(name)")
+            } else {
+                XCTAssertTrue(element(app, key).waitForExistence(timeout: 25), "\(key) missing in \(name)")
+            }
             sleep(2)
             capture(app, "v3_" + name)
             app.terminate()

@@ -125,27 +125,18 @@ enum Theme {
     /// Animations are frozen while UI tests capture screenshots (XCUITest waits for the app to idle).
     static let isUITest = ProcessInfo.processInfo.arguments.contains("-ui-scenario")
 
-    /// Opaque, hairline-ruled bars adapting dynamically to Light (paper) and Dark (ink).
+    /// Opaque, hairline-ruled navigation bars adapting dynamically to Light (paper) and Dark (ink).
+    /// The tab bar keeps the system default appearance.
     @MainActor static func configureAppearance() {
         let paperUI = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hexInt: 0x16130F) : UIColor(hexInt: 0xF7F2EA) }
         let borderUI = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hexInt: 0x3A3226) : UIColor(hexInt: 0xE0D4BE) }
         let inkUI = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hexInt: 0xF0E7D8) : UIColor(hexInt: 0x1C1A17) }
-        let inkSoftUI = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hexInt: 0xC9BBA3) : UIColor(hexInt: 0x55493A) }
         let persimmonUI = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hexInt: 0xE0684F) : UIColor(hexInt: 0xB23A24) }
 
-        let tab = UITabBarAppearance()
-        tab.configureWithOpaqueBackground()
-        tab.backgroundColor = paperUI
-        tab.shadowColor = borderUI
-        let label = UIFont.systemFont(ofSize: 10, weight: .semibold)
-        for item in [tab.stackedLayoutAppearance, tab.inlineLayoutAppearance, tab.compactInlineLayoutAppearance] {
-            item.normal.iconColor = inkSoftUI
-            item.selected.iconColor = persimmonUI
-            item.normal.titleTextAttributes = [.foregroundColor: inkSoftUI, .font: label]
-            item.selected.titleTextAttributes = [.foregroundColor: persimmonUI, .font: label]
-        }
-        UITabBar.appearance().standardAppearance = tab
-        UITabBar.appearance().scrollEdgeAppearance = tab
+        // The tab bar is left fully native: on iOS 26 the system draws the floating
+        // Liquid Glass capsule with its morphing selection pill. Setting a custom
+        // UITabBarAppearance (opaque background, fixed icon/label colors) would
+        // override that glass look, so only the app tint (persimmon) colors it.
 
         let nav = UINavigationBarAppearance()
         nav.configureWithOpaqueBackground()

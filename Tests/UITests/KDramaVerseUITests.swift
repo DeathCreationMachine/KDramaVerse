@@ -15,20 +15,14 @@ final class KDramaVerseUITests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
-    /// True when the "I Watched…" log sheet is on screen. Normally `logSheet` is found directly.
-    /// On the slow Intel simulator the app's main thread can stay busy for a long time while the
-    /// sheet is presented, so accessibility queries time out ("process main thread busy") and the
-    /// sheet only becomes queryable later. Poll generously and also accept the sheet's own
-    /// `saveLog` button or its "I Watched…" navigation bar, which are only present on this sheet.
+    /// True when the "I Watched…" log sheet is on screen.
+    /// Query lightweight navigationBars / buttons with waitForExistence rather than
+    /// descendants(matching: .any) + .exists, which can time out snapshotting the entire
+    /// SwiftUI hierarchy on the slow Intel simulator while the Form sheet is presenting.
     @MainActor
     private func logSheetShown(_ app: XCUIApplication, timeout: TimeInterval) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        repeat {
-            if element(app, "logSheet").exists { return true }
-            if element(app, "saveLog").exists { return true }
-            if app.navigationBars["I Watched…"].exists { return true }
-            sleep(2)
-        } while Date() < deadline
+        if app.navigationBars["I Watched…"].waitForExistence(timeout: timeout) { return true }
+        if app.buttons["saveLog"].waitForExistence(timeout: 15) { return true }
         return false
     }
 
@@ -62,7 +56,7 @@ final class KDramaVerseUITests: XCTestCase {
         for (scenario, plus, key, name) in shots {
             let app = launch(scenario, plus: plus)
             if scenario == "log" {
-                XCTAssertTrue(logSheetShown(app, timeout: 150), "\(key) missing in \(name)")
+                XCTAssertTrue(logSheetShown(app, timeout: 60), "\(key) missing in \(name)")
             } else {
                 XCTAssertTrue(element(app, key).waitForExistence(timeout: 25), "\(key) missing in \(name)")
             }

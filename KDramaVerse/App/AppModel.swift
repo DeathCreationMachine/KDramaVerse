@@ -105,11 +105,16 @@ final class AppModel {
         let args = ProcessInfo.processInfo.arguments
         let config = AppConfig.current
         self.config = config
-        let scenario = args.firstIndex(of: "-ui-scenario").flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil }
+        let uiScenario = args.firstIndex(of: "-ui-scenario").flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil }
+        let liveScenario = args.firstIndex(of: "-screenshot-live").flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil }
+        let scenario = uiScenario ?? liveScenario
+        let isLiveScreenshot = liveScenario != nil
         self.scenario = scenario
-        scenarioPlus = scenario != nil && args.contains("-plus")
-        catalog = config.hasLiveCatalog ? TVmazeClient() : MockDramaService()
-        if config.hasSupabase, let url = config.supabaseURL, let key = config.supabaseAnonKey {
+        scenarioPlus = isLiveScreenshot ? (liveScenario != "paywall") : (scenario != nil && args.contains("-plus"))
+        catalog = (isLiveScreenshot || config.hasLiveCatalog) ? TVmazeClient() : MockDramaService()
+        if isLiveScreenshot {
+            backend = LocalBackend(storeURL: nil, demoUser: liveScenario != "onboarding", plus: scenarioPlus)
+        } else if config.hasSupabase, let url = config.supabaseURL, let key = config.supabaseAnonKey {
             backend = SupabaseBackend(url: url, anonKey: key)
         } else if scenario != nil {
             backend = LocalBackend(storeURL: nil, demoUser: !args.contains("-signed-out"), plus: scenarioPlus)
@@ -175,15 +180,20 @@ final class AppModel {
         guard let scenario else { return }
         switch scenario {
         case "detail": homePath.append(Route.drama(900002))
-        case "search": tab = .search
+        case "drama": homePath.append(Route.drama(43687))
+        case "movie": homePath.append(Route.drama(KoreanMovieID.id(imdbNumeric: 6751668)))
+        case "search", "discover", "movies-discover": tab = .search
         case "log":
             Task {
-                if let d = try? await catalog.detail(id: 900001) {
+                let targetId = catalog.isLive ? 43687 : 900001
+                if let d = try? await catalog.detail(id: targetId) {
                     logRequest = LogRequest(snapshot: d.snapshot, seasonNumber: nil, episodeNumber: nil,
-                                            existing: LogEntry(id: UUID(), userId: userID ?? UUID(), showId: d.id, showName: d.name, posterPath: nil,
+                                            existing: LogEntry(id: UUID(), userId: userID ?? UUID(), showId: d.id, showName: d.name, posterPath: d.posterPath,
                                                                seasonNumber: nil, episodeNumber: nil, watchedOn: Date(), rating: 9, liked: true, rewatch: false,
-                                                               review: "Every letter felt like it was written to me. The bridge scene in episode 8 is the best thing I've watched all year.",
-                                                               containsSpoilers: false, tags: ["healing", "slow burn"], createdAt: Date()))
+                                                               review: catalog.isLive
+                                                                   ? "Unforgettable tension from the very first episode. The production design and performances stay with you long after the finale."
+                                                                   : "Every letter felt like it was written to me. The bridge scene in episode 8 is the best thing I've watched all year.",
+                                                               containsSpoilers: false, tags: catalog.isLive ? ["thriller", "must watch"] : ["healing", "slow burn"], createdAt: Date()))
                 }
             }
         case "diary": tab = .diary

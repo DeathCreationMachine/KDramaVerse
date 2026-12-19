@@ -126,7 +126,10 @@ struct SearchView: View {
         }
         .task(id: "\(mediaFilter.rawValue)|\(selectedGenre?.id ?? -1)|\(airingOnly)") { await loadBrowse() }
         .task(id: query) { await runSearch() }
-        .onAppear { if model.scenario == "search" && query.isEmpty { query = "the" } }
+        .onAppear {
+            if model.scenario == "search" && query.isEmpty { query = "the" }
+            if model.scenario == "movies-discover" { mediaFilter = .movies }
+        }
         .accessibilityIdentifier("searchScreen")
     }
 

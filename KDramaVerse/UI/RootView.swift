@@ -5,7 +5,7 @@ struct RootView: View {
     @AppStorage("kdramaverse.hasOnboarded") private var hasOnboarded = false
 
     private var shouldShowOnboarding: Bool {
-        model.booted && !hasOnboarded && !model.signedIn && model.scenario == nil
+        model.scenario == "onboarding" || (model.booted && !hasOnboarded && !model.signedIn && model.scenario == nil)
     }
 
     var body: some View {

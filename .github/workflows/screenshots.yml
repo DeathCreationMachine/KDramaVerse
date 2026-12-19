@@ -1,0 +1,60 @@
+name: App Store Screenshots
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "GitHub-hosted macOS runner label"
+        required: false
+        default: "macos-15-intel"
+
+jobs:
+  capture-live-screenshots:
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    timeout-minutes: 90
+    env:
+      SIM_SIGNING: CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$latest" ]; then sudo xcode-select -s "$latest"; fi
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.44.1/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
+          echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Pick simulator
+        id: sim
+        run: python3 Scripts/pick_simulator.py "iPhone 17 Pro Max" "iPhone 16 Pro Max" >> "$GITHUB_OUTPUT"
+
+      - name: Build Release (simulator)
+        run: |
+          set -o pipefail
+          mkdir -p ci-artifacts
+          xcodebuild build -project KDramaVerse.xcodeproj -scheme KDramaVerse -configuration Release \
+            -destination "id=${{ steps.sim.outputs.id }}" -derivedDataPath DerivedDataRelease $SIM_SIGNING \
+            2>&1 | tee ci-artifacts/build-release.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" ci-artifacts/build-release.log
+
+      - name: Capture live App Store screenshots (${{ steps.sim.outputs.name }})
+        run: |
+          chmod +x Scripts/capture_appstore_screenshots.sh
+          Scripts/capture_appstore_screenshots.sh "${{ steps.sim.outputs.id }}" \
+            DerivedDataRelease/Build/Products/Release-iphonesimulator/KDramaVerse.app \
+            screenshots-live/iphone-6.9
+
+      - name: Upload live screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: appstore-screenshots-live
+          path: screenshots-live
+          retention-days: 14

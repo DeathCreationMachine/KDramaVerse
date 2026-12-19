@@ -20,14 +20,31 @@ xcrun simctl install "$SIM" "$APP"
 capture() {
   local scenario="$1"
   local filename="$2"
-  local wait_secs="$3"
-  echo "=== Capturing $filename (scenario: $scenario, wait: ${wait_secs}s) ==="
+  local settle_secs="$3"
+  local target="$OUT_DIR/$filename.png"
+  echo "=== Capturing $filename (scenario: $scenario, settle: ${settle_secs}s) ==="
   xcrun simctl terminate "$SIM" "$BID" 2>/dev/null || true
   sleep 1
   xcrun simctl launch "$SIM" "$BID" -screenshot-live "$scenario" -AppleLanguages "(en)" -AppleLocale "en_US"
-  sleep "$wait_secs"
-  xcrun simctl io "$SIM" screenshot "$OUT_DIR/$filename.png"
-  ls -lh "$OUT_DIR/$filename.png"
+
+  # Wait until the app leaves the ~165KB UILaunchScreen (Intel simulator can take 15-40s on cold launch)
+  local elapsed=0
+  local max_wait=60
+  while [ "$elapsed" -lt "$max_wait" ]; do
+    sleep 3
+    elapsed=$((elapsed + 3))
+    xcrun simctl io "$SIM" screenshot "$target" >/dev/null 2>&1 || true
+    local sz
+    sz=$(stat -f%z "$target" 2>/dev/null || echo 0)
+    if [ "$sz" -gt 220000 ]; then
+      echo "  UI rendered after ${elapsed}s (${sz} bytes); waiting ${settle_secs}s for live posters..."
+      break
+    fi
+  done
+
+  sleep "$settle_secs"
+  xcrun simctl io "$SIM" screenshot "$target"
+  ls -lh "$target"
 }
 
 capture "home" "01_home" 10

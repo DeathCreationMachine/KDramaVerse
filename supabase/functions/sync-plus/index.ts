@@ -7,14 +7,26 @@ const PRODUCTS = ["com.khalidsaif.dramaverse.plus.monthly", "com.khalidsaif.dram
 type Tx = { originalTransactionId: string; productId: string; expiresDate?: number; appAccountToken?: string; revocationDate?: number };
 type StatusResponse = { environment: string; data: { lastTransactions: { originalTransactionId: string; status: number; signedTransactionInfo: string }[] }[] };
 
+// Apple answers the PRODUCTION App Store Server API with 401 (empty body) for an app that is not yet
+// available on the App Store, even when the In-App Purchase key itself is valid (the sandbox API accepts
+// the same token). TestFlight / App Review purchases live in sandbox, so a 401 or 404 from production
+// must fall through to sandbox instead of failing. Only when every environment rejects the token (401)
+// is it treated as a real credentials error.
 async function lookup(txId: string): Promise<StatusResponse | null> {
   const bundleId = env("APPSTORE_BUNDLE_ID", "com.khalidsaif.dramaverse");
   const token = await appleJWT(env("APPSTORE_PRIVATE_KEY"), env("APPSTORE_KEY_ID"), { bid: bundleId }, env("APPSTORE_ISSUER_ID"), "appstoreconnect-v1");
-  for (const host of ["https://api.storekit.itunes.apple.com", "https://api.storekit-sandbox.itunes.apple.com"]) {
-    const res = await fetch(`${host}/inApps/v1/subscriptions/${txId}`, { headers: { Authorization: `Bearer ${token}` } });
+  let unauthorized = 0;
+  const hosts = ["https://api.storekit.itunes.apple.com", "https://api.storekit-sandbox.itunes.apple.com"];
+  for (const host of hosts) {
+    const res = await fetch(`${host}/inApps/v1/subscriptions/${encodeURIComponent(txId)}`, { headers: { Authorization: `Bearer ${token}` } });
     if (res.ok) return await res.json();
-    if (res.status !== 404) throw new Error(`App Store Server API ${res.status}`);
+    if (res.status === 401) { unauthorized++; await res.body?.cancel(); continue; }
+    if (res.status === 404) { await res.body?.cancel(); continue; }
+    // 4000006 "Invalid transaction id": not a subscription id Apple knows, i.e. not found here.
+    if (res.status === 400 && (await res.text()).includes("4000006")) continue;
+    throw new Error(`App Store Server API ${res.status}`);
   }
+  if (unauthorized === hosts.length) throw new Error("App Store Server API 401");
   return null;
 }
 

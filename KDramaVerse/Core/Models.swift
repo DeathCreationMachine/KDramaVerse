@@ -2,6 +2,32 @@ import Foundation
 
 // MARK: - Catalog (TVmaze metadata only; the app never hosts or streams video)
 
+enum MediaType: String, Codable, Sendable, Hashable {
+    case drama
+    case movie
+}
+
+/// Safe ID namespace for Korean movies that fits inside PostgreSQL integer (int4, max 2,147,483,647)
+/// and never collides with TVmaze show IDs (< 200,000).
+enum KoreanMovieID {
+    static let offset = 500_000_000
+    static let span = 1_000_000_000
+
+    static func isMovie(_ showId: Int) -> Bool {
+        showId >= offset
+    }
+
+    static func id(imdbNumeric: Int) -> Int {
+        offset + (abs(imdbNumeric) % span)
+    }
+
+    static func imdbTag(from showId: Int) -> String? {
+        guard isMovie(showId) else { return nil }
+        let num = showId - offset
+        return String(format: "tt%07d", num)
+    }
+}
+
 struct Drama: Codable, Sendable, Hashable, Identifiable {
     var id: Int
     var name: String
@@ -13,7 +39,11 @@ struct Drama: Codable, Sendable, Hashable, Identifiable {
     var voteAverage: Double?
     var genreIds: [Int]?
     var originalLanguage: String?
+    var mediaType: MediaType? = nil
+    var director: String? = nil
+    var runtimeMinutes: Int? = nil
 
+    var isMovie: Bool { mediaType == .movie || KoreanMovieID.isMovie(id) }
     var year: String? { firstAirDate.flatMap { $0.count >= 4 ? String($0.prefix(4)) : nil } }
 }
 
@@ -88,9 +118,12 @@ struct DramaDetail: Codable, Sendable, Hashable, Identifiable {
     var lastEpisodeToAir: Episode?
     var credits: Credits?
     var voteAverage: Double?
+    var mediaType: MediaType? = nil
+    var director: String? = nil
 
+    var isMovie: Bool { mediaType == .movie || KoreanMovieID.isMovie(id) }
     var year: String? { firstAirDate.flatMap { $0.count >= 4 ? String($0.prefix(4)) : nil } }
-    var runtimeMinutes: Int { episodeRunTime?.first(where: { $0 > 0 }) ?? 60 }
+    var runtimeMinutes: Int { episodeRunTime?.first(where: { $0 > 0 }) ?? (isMovie ? 120 : 60) }
     var realSeasons: [SeasonSummary] { (seasons ?? []).filter { $0.seasonNumber > 0 } }
 
     var snapshot: DramaSnapshot {
@@ -155,6 +188,8 @@ struct DramaSnapshot: Codable, Sendable, Hashable {
     var totalEpisodes: Int
     var runtimeMinutes: Int
     var year: String?
+
+    var isMovie: Bool { KoreanMovieID.isMovie(showId) }
 }
 
 enum WatchStatus: String, Codable, Sendable, CaseIterable, Identifiable {

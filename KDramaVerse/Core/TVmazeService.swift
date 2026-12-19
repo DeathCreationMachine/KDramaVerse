@@ -4,12 +4,13 @@ import FoundationNetworking
 #endif
 
 enum CatalogSection: String, Sendable, CaseIterable {
-    case trending, airing, topRated
+    case trending, airing, topRated, movies
     var title: String {
         switch self {
         case .trending: "Trending K-Dramas"
         case .airing: "Airing This Week"
         case .topRated: "All-Time Favorites"
+        case .movies: "Korean Movies"
         }
     }
 }
@@ -213,7 +214,19 @@ enum TVmazeMapper {
         for (a, b) in [("&amp;", "&"), ("&quot;", "\""), ("&#39;", "'"), ("&apos;", "'"), ("&nbsp;", " "), ("&lt;", "<"), ("&gt;", ">"), ("&rsquo;", "\u{2019}"), ("&lsquo;", "\u{2018}")] {
             out = out.replacingOccurrences(of: a, with: b)
         }
-        return out.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleaned = out.trimmingCharacters(in: .whitespacesAndNewlines)
+        if cleaned.lowercased().hasPrefix("duplicate:") { return "" }
+        return cleaned
+    }
+
+    static func isDuplicateSummary(_ html: String?) -> Bool {
+        guard let html, !html.isEmpty else { return false }
+        var out = ""
+        var inTag = false
+        for ch in html {
+            if ch == "<" { inTag = true } else if ch == ">" { inTag = false } else if !inTag { out.append(ch) }
+        }
+        return out.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("duplicate:")
     }
 
     static func languageCode(_ language: String?) -> String? {
@@ -465,6 +478,8 @@ struct TVmazeClient: DramaService {
             let live = try await airingThisWeek()
             if !live.isEmpty { return live }
             return KDramaSeed.shows.filter { $0.status == "Running" }.sorted { $0.weight > $1.weight }.prefix(20).map(\.drama)
+        case .movies:
+            return KoreanMovieSeed.all.map(\.drama)
         }
     }
 
@@ -487,7 +502,7 @@ struct TVmazeClient: DramaService {
             return all
         }
         var seen = Set<Int>()
-        return shows.filter { $0.isKorean && $0.isScripted && seen.insert($0.id).inserted }
+        return shows.filter { $0.isKorean && $0.isScripted && !TVmazeMapper.isDuplicateSummary($0.summary) && seen.insert($0.id).inserted }
             .sorted { lhs, rhs in
                 let lhsWeight: Int = lhs.weight ?? 0
                 let rhsWeight: Int = rhs.weight ?? 0
@@ -500,7 +515,9 @@ struct TVmazeClient: DramaService {
     }
 
     func byGenre(_ genreId: Int) async throws -> [Drama] {
-        KDramaSeed.byPopularity.filter { $0.genreIds.contains(genreId) }.map(\.drama)
+        let dramas = KDramaSeed.byPopularity.filter { $0.genreIds.contains(genreId) }.map(\.drama)
+        let movies = KoreanMovieSeed.all.filter { $0.genreIds.contains(genreId) }.map(\.drama)
+        return dramas + movies
     }
 
     func byNetwork(_ networkId: Int) async throws -> [Drama] {
@@ -512,8 +529,16 @@ struct TVmazeClient: DramaService {
     func search(_ query: String) async throws -> [Drama] {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return [] }
-        let hits = try await fetch([TVSearchHit].self, "/search/shows", [("q", trimmed)], ttl: Self.hour)
-        return hits.map(\.show).filter { $0.isKorean && $0.isScripted }.map(TVmazeMapper.drama)
+        async let dramaTask: [Drama] = {
+            let hits = (try? await self.fetch([TVSearchHit].self, "/search/shows", [("q", trimmed)], ttl: Self.hour)) ?? []
+            return hits.map(\.show)
+                .filter { $0.isKorean && $0.isScripted && !TVmazeMapper.isDuplicateSummary($0.summary) }
+                .map(TVmazeMapper.drama)
+        }()
+        async let movieTask: [Drama] = KoreanMovieService.shared.search(trimmed)
+        let (dramas, movies) = await (dramaTask, movieTask)
+        var seen = Set<Int>()
+        return (dramas + movies).filter { seen.insert($0.id).inserted }
     }
 
     func searchPeople(_ query: String) async throws -> [Person] {
@@ -527,6 +552,9 @@ struct TVmazeClient: DramaService {
     // Details
 
     func detail(id: Int) async throws -> DramaDetail {
+        if KoreanMovieID.isMovie(id) {
+            return try await KoreanMovieService.shared.detail(id: id)
+        }
         async let showTask = fetch(TVShow.self, "/shows/\(id)",
                                    [("embed[]", "cast"), ("embed[]", "seasons"), ("embed[]", "images"), ("embed[]", "akas")], ttl: 6 * Self.hour)
         async let episodesTask = episodes(showId: id)
@@ -539,7 +567,10 @@ struct TVmazeClient: DramaService {
     }
 
     func season(showId: Int, number: Int) async throws -> SeasonDetail {
-        TVmazeMapper.season(number, showId: showId, episodes: try await episodes(showId: showId))
+        if KoreanMovieID.isMovie(showId) {
+            return SeasonDetail(id: showId, name: "Film", seasonNumber: 0, episodes: [])
+        }
+        return TVmazeMapper.season(number, showId: showId, episodes: try await episodes(showId: showId))
     }
 
     func person(id: Int) async throws -> PersonDetail {

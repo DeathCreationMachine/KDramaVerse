@@ -20,13 +20,13 @@ struct DramaDetailView: View {
                 VStack(alignment: .leading, spacing: 30) {
                     header(d)
                     actions(d)
-                    if let next = d.nextEpisodeToAir { nextEpisode(next) }
+                    if !d.isMovie, let next = d.nextEpisodeToAir { nextEpisode(next) }
                     overview(d)
                     ratingsSection(d)
                     cast(d)
                     reviewSection(d)
                     listsSection(d)
-                    episodes(d)
+                    if !d.isMovie { episodes(d) }
                     discussionSection(d)
                     TVmazeAttribution()
                 }
@@ -64,7 +64,10 @@ struct DramaDetailView: View {
                 Text(d.name).font(Theme.display(32, relativeTo: .largeTitle)).foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true)
                 if let o = d.originalName, o != d.name { Text(o).font(Theme.displayItalic(19)).foregroundStyle(Theme.accent) }
-                if let v = d.voteAverage, v > 0 { RatingBadge(value: v, label: "TVmaze").padding(.top, 2) }
+                if d.isMovie, let dir = d.director, !dir.isEmpty {
+                    Text("Directed by \(dir)").font(Theme.small).foregroundStyle(Theme.inkSoft)
+                }
+                if let v = d.voteAverage, v > 0 { RatingBadge(value: v, label: d.isMovie ? "Film" : "TVmaze").padding(.top, 2) }
             }
         }
         .padding(.horizontal, 16).padding(.top, 12)
@@ -72,6 +75,12 @@ struct DramaDetailView: View {
 
     private func metaLine(_ d: DramaDetail) -> String {
         var parts: [String] = []
+        if d.isMovie {
+            parts.append("Film")
+            if let y = d.year { parts.append(y) }
+            parts.append("\(d.runtimeMinutes) min")
+            return parts.joined(separator: " · ")
+        }
         if let y = d.year { parts.append(y) }
         if let n = d.numberOfEpisodes { parts.append("\(n) eps") }
         parts.append("\(d.runtimeMinutes) min")

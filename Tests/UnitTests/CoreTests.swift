@@ -263,4 +263,53 @@ final class CoreTests: XCTestCase {
         let byNet = try await mock.byNetwork(mock.networks[0].id)
         XCTAssertFalse(byNet.isEmpty)
     }
+
+    func testKoreanMovieIDRangeAndMapping() async throws {
+        // Every movie ID must fit cleanly inside PostgreSQL integer (int4, max 2_147_483_647)
+        XCTAssertGreaterThanOrEqual(KoreanMovieSeed.all.count, 25)
+        var seen = Set<Int>()
+        for entry in KoreanMovieSeed.all {
+            XCTAssertTrue(KoreanMovieID.isMovie(entry.id))
+            XCTAssertLessThan(entry.id, Int(Int32.max))
+            XCTAssertTrue(seen.insert(entry.id).inserted, "Duplicate movie ID: \(entry.id)")
+            XCTAssertTrue(entry.drama.isMovie)
+            XCTAssertTrue(entry.detail.isMovie)
+            XCTAssertTrue(entry.detail.snapshot.isMovie)
+            XCTAssertTrue(entry.posterPath.hasPrefix("https://"))
+            XCTAssertFalse(entry.overview.lowercased().hasPrefix("duplicate:"))
+        }
+        // Round-trip IMDb tag
+        let parasiteId = KoreanMovieID.id(imdbNumeric: 6751668)
+        XCTAssertEqual(KoreanMovieID.imdbTag(from: parasiteId), "tt6751668")
+
+        // Offline JSON suggestion parsing
+        let sampleJSON = """
+        {"d":[
+          {"id":"tt9991234","l":"Sample Korean Film","qid":"movie","s":"Actor A, Actor B","y":2025,
+           "i":{"imageUrl":"https://m.media-amazon.com/images/M/test._V1_.jpg"}},
+          {"id":"tt9991235","l":"Ignored TV Show","qid":"tvSeries","s":"Actor C","y":2025}
+        ]}
+        """
+        let parsed = KoreanMovieService.parseSuggestionJSON(Data(sampleJSON.utf8))
+        XCTAssertEqual(parsed.count, 1)
+        XCTAssertEqual(parsed[0].drama.name, "Sample Korean Film")
+        XCTAssertTrue(parsed[0].drama.isMovie)
+        XCTAssertEqual(parsed[0].drama.posterPath, "https://m.media-amazon.com/images/M/test._V1_UX600_.jpg")
+        XCTAssertEqual(parsed[0].cast, ["Actor A", "Actor B"])
+
+        // Mock catalog demo movies
+        let mock = MockDramaService()
+        let mockMovies = try await mock.section(.movies)
+        XCTAssertEqual(mockMovies.count, 4)
+        XCTAssertTrue(mockMovies.allSatisfy(\.isMovie))
+        let detail = try await mock.detail(id: mockMovies[0].id)
+        XCTAssertTrue(detail.isMovie)
+        XCTAssertEqual(detail.numberOfEpisodes, 0)
+        XCTAssertNotNil(detail.director)
+
+        // KDramaSeed has zero "Duplicate:" synopses and TVmazeMapper strips them
+        XCTAssertFalse(KDramaSeed.shows.contains { $0.overview.lowercased().hasPrefix("duplicate:") })
+        XCTAssertEqual(TVmazeMapper.plain("<p>Duplicate: https://www.tvmaze.com/shows/1</p>"), "")
+        XCTAssertTrue(TVmazeMapper.isDuplicateSummary("<p>Duplicate: https://www.tvmaze.com/shows/1</p>"))
+    }
 }

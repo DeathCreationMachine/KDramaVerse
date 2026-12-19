@@ -7,11 +7,18 @@ enum DiscoverSort: String, CaseIterable {
     case title = "Title"
 }
 
+enum MediaFilter: String, CaseIterable {
+    case all = "All"
+    case dramas = "Dramas"
+    case movies = "Movies"
+}
+
 /// Discover: journal-styled catalog explorer with search (dramas, cast, members),
 /// genre & status filter chips, sort menu, and 3-column poster grid / list toggle.
 struct SearchView: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
+    @State private var mediaFilter: MediaFilter = .all
     @State private var selectedGenre: Genre? = nil
     @State private var airingOnly = false
     @State private var sort: DiscoverSort = .popularity
@@ -27,6 +34,11 @@ struct SearchView: View {
 
     private var displayedDramas: [Drama] {
         var list = isSearching ? searchDramas : catalogDramas
+        switch mediaFilter {
+        case .all: break
+        case .dramas: list = list.filter { !$0.isMovie }
+        case .movies: list = list.filter { $0.isMovie }
+        }
         if let selectedGenre, isSearching {
             list = list.filter { ($0.genreIds ?? []).contains(selectedGenre.id) }
         }
@@ -62,9 +74,9 @@ struct SearchView: View {
                             Hairline()
                         }
                     }
-                    SectionHeader(title: "\(displayedDramas.count) dramas")
+                    SectionHeader(title: "\(displayedDramas.count) \(mediaFilter == .movies ? "movies" : (mediaFilter == .dramas ? "dramas" : "titles"))")
                     if displayedDramas.isEmpty {
-                        EmptyState(symbol: "magnifyingglass", title: "No dramas match",
+                        EmptyState(symbol: "magnifyingglass", title: "No titles match",
                                    message: "Loosen a filter or try a title, Korean title, or actor's name.")
                     } else if gridMode {
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Space.m),
@@ -103,7 +115,7 @@ struct SearchView: View {
         }
         .screenBackground()
         .navigationTitle("Discover")
-        .searchable(text: $query, prompt: "Dramas, people, members")
+        .searchable(text: $query, prompt: "Dramas, movies, people, members")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { gridMode.toggle() } label: {
@@ -112,7 +124,7 @@ struct SearchView: View {
                 .accessibilityLabel(gridMode ? "Show as list" : "Show as grid")
             }
         }
-        .task(id: "\(selectedGenre?.id ?? -1)|\(airingOnly)") { await loadBrowse() }
+        .task(id: "\(mediaFilter.rawValue)|\(selectedGenre?.id ?? -1)|\(airingOnly)") { await loadBrowse() }
         .task(id: query) { await runSearch() }
         .onAppear { if model.scenario == "search" && query.isEmpty { query = "the" } }
         .accessibilityIdentifier("searchScreen")
@@ -120,6 +132,15 @@ struct SearchView: View {
 
     private var filterBar: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack(spacing: Theme.Space.s) {
+                ForEach(MediaFilter.allCases, id: \.self) { option in
+                    Button(option.rawValue) {
+                        mediaFilter = option
+                        if option == .movies { airingOnly = false }
+                    }
+                    .buttonStyle(ChipStyle(selected: mediaFilter == option))
+                }
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Theme.Space.s) {
                     Button("All genres") { selectedGenre = nil }
@@ -133,8 +154,10 @@ struct SearchView: View {
                 }
             }
             HStack(spacing: Theme.Space.s) {
-                Button("Airing") { airingOnly.toggle() }
-                    .buttonStyle(ChipStyle(selected: airingOnly))
+                if mediaFilter != .movies {
+                    Button("Airing") { airingOnly.toggle() }
+                        .buttonStyle(ChipStyle(selected: airingOnly))
+                }
                 Spacer()
                 Menu {
                     ForEach(DiscoverSort.allCases, id: \.self) { option in
@@ -156,14 +179,17 @@ struct SearchView: View {
         defer { loading = false }
         if let genre = selectedGenre {
             catalogDramas = (try? await model.catalog.byGenre(genre.id)) ?? []
+        } else if mediaFilter == .movies {
+            catalogDramas = (try? await model.catalog.section(.movies)) ?? []
         } else if airingOnly {
             catalogDramas = (try? await model.catalog.section(.airing)) ?? []
         } else {
             async let t = try? model.catalog.section(.trending)
+            async let m = try? model.catalog.section(.movies)
             async let r = try? model.catalog.section(.topRated)
             var seen = Set<Int>()
             var combined: [Drama] = []
-            for d in ((await t ?? []) + (await r ?? [])) where seen.insert(d.id).inserted {
+            for d in ((await t ?? []) + (await m ?? []) + (await r ?? [])) where seen.insert(d.id).inserted {
                 combined.append(d)
             }
             catalogDramas = combined

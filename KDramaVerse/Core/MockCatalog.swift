@@ -113,32 +113,84 @@ struct MockDramaService: DramaService {
                             profilePath: nil, knownForDepartment: "Acting", placeOfBirth: "Seoul, South Korea", tvCredits: PersonCredits(cast: credits))
     }
 
+    struct MovieSeed: Sendable {
+        let imdbNum: Int, name: String, original: String, director: String, year: Int, runtime: Int, vote: Double
+        let genres: [Int], overview: String
+        var id: Int { KoreanMovieID.id(imdbNumeric: imdbNum) }
+    }
+
+    static let movieSeeds: [MovieSeed] = [
+        MovieSeed(imdbNum: 900101, name: "Midnight Express to Busan", original: "심야 부산행", director: "Park Min-su",
+                  year: 2025, runtime: 124, vote: 8.6, genres: [18, 53],
+                  overview: "Strangers sharing a sleeper car uncover a decades-old secret before the last stop on the southern coast."),
+        MovieSeed(imdbNum: 900102, name: "The Paper Maker", original: "한지 장인", director: "Seo Ji-hye",
+                  year: 2024, runtime: 118, vote: 8.4, genres: [18, 10768],
+                  overview: "In a quiet mountain valley, an aging hanji artisan passes down a forbidden ink recipe to his estranged granddaughter."),
+        MovieSeed(imdbNum: 900103, name: "Rain on Namsan", original: "남산의 비", director: "Kim Do-hyun",
+                  year: 2026, runtime: 112, vote: 8.1, genres: [18, 10749],
+                  overview: "Two architects who met during a monsoon power outage reconnect ten years later over the restoration of an old theater."),
+        MovieSeed(imdbNum: 900104, name: "Iron Harbor", original: "철의 항구", director: "Choi Tae-joon",
+                  year: 2025, runtime: 130, vote: 8.0, genres: [10759, 80, 53],
+                  overview: "A dockside customs inspector goes undercover to expose a smuggling ring operating out of Incheon."),
+    ]
+
+    static func movieDrama(_ m: MovieSeed) -> Drama {
+        Drama(id: m.id, name: m.name, originalName: m.original, overview: m.overview, posterPath: nil, backdropPath: nil,
+              firstAirDate: "\(m.year)-05-15", voteAverage: m.vote, genreIds: m.genres, originalLanguage: "ko",
+              mediaType: .movie, director: m.director, runtimeMinutes: m.runtime)
+    }
+
+    static func movieDetail(_ m: MovieSeed) -> DramaDetail {
+        let cast = (0..<4).map { i in
+            let idx = (m.imdbNum + i * 3) % castNames.count
+            return CastMember(id: 800_000 + idx, name: castNames[idx], character: roles[i % roles.count], profilePath: nil)
+        }
+        return DramaDetail(
+            id: m.id, name: m.name, originalName: m.original, overview: m.overview, posterPath: nil, backdropPath: nil,
+            firstAirDate: "\(m.year)-05-15", lastAirDate: nil, status: "Released",
+            numberOfEpisodes: 0, numberOfSeasons: 0, episodeRunTime: [m.runtime],
+            genres: m.genres.map { Genre(id: $0, name: GenreCatalog.tv[$0] ?? "Drama") },
+            networks: nil, seasons: [], nextEpisodeToAir: nil, lastEpisodeToAir: nil,
+            credits: Credits(cast: cast), voteAverage: m.vote, mediaType: .movie, director: m.director
+        )
+    }
+
     func section(_ section: CatalogSection) async throws -> [Drama] {
         let all = Self.seeds
         switch section {
         case .trending: return [1, 3, 2, 5, 10, 4, 8, 11].map { Self.drama(all[$0 - 1]) }
         case .airing: return all.filter(\.airing).map(Self.drama)
         case .topRated: return all.sorted { $0.vote > $1.vote }.map(Self.drama)
+        case .movies: return Self.movieSeeds.map(Self.movieDrama)
         }
     }
 
     func byGenre(_ genreId: Int) async throws -> [Drama] {
-        Self.seeds.filter { $0.genres.contains(genreId) }.map(Self.drama)
+        let dramas = Self.seeds.filter { $0.genres.contains(genreId) }.map(Self.drama)
+        let movies = Self.movieSeeds.filter { $0.genres.contains(genreId) }.map(Self.movieDrama)
+        return dramas + movies
     }
 
     func search(_ query: String) async throws -> [Drama] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         guard !q.isEmpty else { return [] }
-        return Self.seeds.filter { $0.name.lowercased().contains(q) || $0.original.contains(q) || $0.overview.lowercased().contains(q) }
+        let dramas = Self.seeds.filter { $0.name.lowercased().contains(q) || $0.original.contains(q) || $0.overview.lowercased().contains(q) }
             .map(Self.drama)
+        let movies = Self.movieSeeds.filter { $0.name.lowercased().contains(q) || $0.original.contains(q) || $0.director.lowercased().contains(q) || $0.overview.lowercased().contains(q) }
+            .map(Self.movieDrama)
+        return dramas + movies
     }
 
     func detail(id: Int) async throws -> DramaDetail {
+        if let m = Self.movieSeeds.first(where: { $0.id == id }) { return Self.movieDetail(m) }
         guard let s = Self.seeds.first(where: { $0.id == id }) else { throw CatalogError.http(404) }
         return Self.detail(s)
     }
 
     func season(showId: Int, number: Int) async throws -> SeasonDetail {
+        if KoreanMovieID.isMovie(showId) {
+            return SeasonDetail(id: showId, name: "Film", seasonNumber: 0, episodes: [])
+        }
         guard let s = Self.seeds.first(where: { $0.id == showId }) else { throw CatalogError.http(404) }
         return SeasonDetail(id: s.id * 10, name: "Season 1", seasonNumber: 1, episodes: Self.episodes(s))
     }

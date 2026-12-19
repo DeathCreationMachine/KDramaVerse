@@ -33,15 +33,21 @@ struct LogSheet: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(request.snapshot.name).font(Theme.title(20)).foregroundStyle(Theme.text)
                             if let y = request.snapshot.year { Text(y).font(.caption).foregroundStyle(Theme.textDim) }
-                            Picker("Log", selection: $scopeEpisode) {
-                                Text("Whole series").tag(false)
-                                Text("Episode").tag(true)
+                            if !request.snapshot.isMovie {
+                                Picker("Log", selection: $scopeEpisode) {
+                                    Text("Whole series").tag(false)
+                                    Text("Episode").tag(true)
+                                }
+                                .pickerStyle(.segmented)
+                                .accessibilityIdentifier("logScope")
+                            } else {
+                                Text("Korean Film · \(request.snapshot.runtimeMinutes) min")
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.textDim)
                             }
-                            .pickerStyle(.segmented)
-                            .accessibilityIdentifier("logScope")
                         }
                     }
-                    if scopeEpisode {
+                    if scopeEpisode && !request.snapshot.isMovie {
                         Stepper("Season \(season)", value: $season, in: 1...30)
                         Stepper("Episode \(episode)", value: $episode, in: 1...max(totalEpisodes, 200))
                     }

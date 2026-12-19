@@ -37,6 +37,9 @@ struct HomeDramas: View {
                 if let items = sections[.airing], !items.isEmpty {
                     airingSection(items)
                 }
+                if let items = sections[.movies], !items.isEmpty {
+                    DramaShelf(title: "Korean movies", items: items, badge: "FILM")
+                }
                 if let items = sections[.topRated], !items.isEmpty {
                     DramaShelf(title: "Highly rated", items: items)
                 }

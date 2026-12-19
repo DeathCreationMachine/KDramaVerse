@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key><true/>
-	<key>NSPrivacyTrackingDomains</key><array/>
+	<key>NSPrivacyTrackingDomains</key><array><string>appodeal.com</string><string>bidmachine.io</string><string>bidon.io</string></array>
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
 		<dict><key>NSPrivacyCollectedDataType</key><string>NSPrivacyCollectedDataTypeEmailAddress</string>
